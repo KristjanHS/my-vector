@@ -49,6 +49,7 @@ I built my-vector with coding agents. Every change starts as a written plan with
 - [Design rejected: the agent's winning opener credited the wrong source](docs/how-it-was-built.md#design-rejected-the-agents-winning-opener-credited-the-wrong-source)
 - [Agent bug caught: a removed memory fact could still reach the model](docs/how-it-was-built.md#agent-bug-caught-a-removed-memory-fact-could-still-reach-the-model)
 - [Agent debt deleted: the one-off vision helper the setting replaced](docs/how-it-was-built.md#agent-debt-deleted-the-one-off-vision-helper-the-setting-replaced)
+- [Upstream merge: wire-pod's new token field left Ollama replies uncapped](docs/how-it-was-built.md#upstream-merge-wire-pods-new-token-field-left-ollama-replies-uncapped)
 
 Map of the docs, plans and archived plans: [docs/README.md](docs/README.md). Method and agent configuration: [claudeconf](https://github.com/KristjanHS/claudeconf).
 

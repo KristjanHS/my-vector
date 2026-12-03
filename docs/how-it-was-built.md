@@ -352,6 +352,105 @@ the brain target that was already resolved, so one read decides both, and falls 
 
 The rest of the plan (the setting itself, a local vision benchmark, the settings page) built on that target.
 
+## Upstream merge: wire-pod's new token field left Ollama replies uncapped
+
+Upstream: [wire-pod #521](https://github.com/kercre123/wire-pod/pull/521), merge
+[5462556](https://github.com/KristjanHS/my-vector/commit/5462556) ·
+Plan: [prompt templates](plans/archive/2026-11-07-prompt-templates.md) ·
+Commits: [d8d5741](https://github.com/KristjanHS/my-vector/commit/d8d5741) reply cap on upstream's field →
+[c3d47cd](https://github.com/KristjanHS/my-vector/commit/c3d47cd) Ollama capped with `max_tokens` ·
+Review fix: [cd12589](https://github.com/KristjanHS/my-vector/commit/cd12589) ·
+Archive: [2026-11-07-prompt-templates.md](plans/archive/2026-11-07-prompt-templates.md)
+([424800e](https://github.com/KristjanHS/my-vector/commit/424800e))
+
+### What came upstream
+
+In August 2026 wire-pod merged #521 from Tomas Kafka. Both of its LLM requests, the spoken answer built in
+`CreateAIReq` and the camera question in `DoGetImage`, moved their 2048-token cap from `MaxTokens` to
+`MaxCompletionTokens`: GPT-5 era models reject `max_tokens`, and go-openai refuses to send it at all for `gpt-5`,
+`o1`, `o3` and `o4` model names
+([a54a1d0](https://github.com/KristjanHS/my-vector/commit/a54a1d0), `chipper/pkg/wirepod/ttr/kgsim.go`):
+
+```diff
+ 	aireq := openai.ChatCompletionRequest{
+-		Model:            model,
+-		MaxTokens:        2048,
++		Model:               model,
++		MaxCompletionTokens: 2048,
+```
+
+my-vector branched from wire-pod on 2026-11-02 at #538
+([2105e86](https://github.com/KristjanHS/my-vector/commit/2105e86)), so #521 was already in the base. There was no
+conflict to resolve, but every fork request built on upstream's struct inherited the new field. The fork keeps those
+two upstream lines unchanged and sets its own cap afterwards, in `forkAIReq` and `forkCameraReq`.
+
+### What the fork had to check
+
+The prompt-templates plan gave each brain its own reply cap. Stage 1 set it on the field upstream had just chosen,
+`r.MaxCompletionTokens = prompt.ReplyCap(brain)`: 400 tokens for Claude, 300 for Ollama
+([d8d5741](https://github.com/KristjanHS/my-vector/commit/d8d5741)). The unit tests read the same field back, so
+they passed. Stage 4's end-to-end check did not: a "2000-word dragon story" asked on Ollama ran about 400 words and
+ended on its own instead of being cut. A direct probe of Ollama 0.40.14's `/v1/chat/completions`, a 500-word story
+ask with a cap of 40, showed why (from the commit message):
+
+```
+max_completion_tokens=40 -> completion_tokens 632, finish_reason stop    (ignored)
+max_tokens=40            -> completion_tokens 40,  finish_reason length  (honoured)
+```
+
+Ollama's OpenAI-compatible endpoint ignored the field upstream had moved to. The fix keeps upstream's field for
+Claude and sends `max_tokens` to an Ollama target, on the spoken answer and on the camera follow-up
+([c3d47cd](https://github.com/KristjanHS/my-vector/commit/c3d47cd), `chipper/pkg/wirepod/ttr/fork_prompt.go`):
+
+```diff
+-	r.MaxCompletionTokens = prompt.ReplyCap(brain)
++	forkReplyCap(&r, ollama)
+```
+
+```diff
++// forkReplyCap sets the brain's ReplyCap: Ollama's /v1 honours only max_tokens (0.40.14 ignores max_completion_tokens).
++func forkReplyCap(r *openai.ChatCompletionRequest, ollama bool) {
++	n := prompt.ReplyCap(forkBrain(ollama))
++	if ollama {
++		r.MaxTokens, r.MaxCompletionTokens = n, 0
++	} else {
++		r.MaxTokens, r.MaxCompletionTokens = 0, n
++	}
++}
+```
+
+After the fix the same story ask on Ollama stopped at 248 words, cut mid-sentence. The test now checks both fields,
+so a cap sent in the wrong field fails: with the Ollama branch put back to `max_completion_tokens`, it failed with
+`max_tokens, max_completion_tokens = [0 300], want [300 0]`.
+
+### Review fix
+
+The review of the stage range found two more requests built the same way: the Test button of the LLM picker
+(`ping` in `chipper/pkg/myvector/llm/http.go`) and `scripts/llm.sh ping`. Both now send `max_tokens` to Ollama
+([cd12589](https://github.com/KristjanHS/my-vector/commit/cd12589), `chipper/pkg/myvector/llm/http.go`):
+
+```diff
+-	if t.Ollama() {
+-		req.ReasoningEffort = "none"
++	if t.Ollama() { // Ollama's /v1 ignores max_completion_tokens
++		req.ReasoningEffort, req.MaxTokens, req.MaxCompletionTokens = "none", 32, 0
+ 	}
+```
+
+`TestLLMTestHandler` reads the body the fake server received: `max_tokens` only for Ollama, `max_completion_tokens`
+only for Claude. Its red demos, the Ollama swap removed and a Claude ping with `MaxTokens`, failed with "want
+max_tokens only" and "want max_completion_tokens only". The Claude side kept upstream's field, with one more
+adjustment the same day: Claude thinks inside `max_completion_tokens`, so a 32-token Test ping could come back
+empty, and the cap went to 256 ([88dc9e5](https://github.com/KristjanHS/my-vector/commit/88dc9e5)).
+
+### Verification
+
+`make check` runs the guarding tests on every change: `TestForkPromptReplyCap`,
+`TestForkPromptReplyCapLongAsk` and `TestForkPromptReplyCapProfile` (`go test -run Fork ./pkg/wirepod/ttr/`) and
+`TestLLMTestHandler` (`go test ./pkg/myvector/...`). Upstream's two `MaxCompletionTokens: 2048` lines are still
+untouched in `kgsim.go` and `kgsim_cmds.go`, so a later wire-pod change to them meets no fork edit on those lines;
+`forkAIReq` and `forkCameraReq` set the fork's cap after upstream has built the request.
+
 ---
 
 The working method behind these trails (plans with rulings, a fresh reviewer agent after each change, red demos
