@@ -54,7 +54,7 @@ jobs:
 
       # One module at a time with retries (proxy.golang.org resets HTTP/2 streams; see the script).
       - name: Download Go modules
-        run: docker/go-mod-download.sh chipper
+        run: bash docker/go-mod-download.sh chipper
 
       - name: make check
         run: make check
