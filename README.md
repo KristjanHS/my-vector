@@ -2,6 +2,7 @@
 
 A Vector robot server that answers in Estonian and English with LLMs.
 
+[![Check](https://github.com/KristjanHS/my-vector/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/KristjanHS/my-vector/actions/workflows/check.yml)
 [![Docker](https://github.com/KristjanHS/my-vector/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/KristjanHS/my-vector/actions/workflows/docker-publish.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -64,7 +65,7 @@ Map of the docs, plans and archived plans: [docs/README.md](docs/README.md). Met
 
 ## Tests
 
-`make check` runs the upstream-drift guard, shell syntax checks, the fork's Go tests and the host tests for the firmware patches. CI builds the Docker image and signs it with cosign on each push to main. It runs no tests.
+`make check` runs the upstream-drift guard, shell syntax checks, the fork's Go tests and the host tests for the firmware patches. CI runs `make check` on each push and pull request to main ([check.yml](.github/workflows/check.yml)). The firmware checks that need a wire-os-victor clone skip there, as do the TTS and STT pytest suites, which need their venvs. A second workflow builds the Docker image and signs it with cosign on each push to main.
 
 ## Limits
 

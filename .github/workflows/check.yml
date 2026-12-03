@@ -1,0 +1,60 @@
+name: Check
+
+# make check on every push and PR to main: upstream drift, shell + nft syntax, the host tests,
+# gofmt, go vet + the fork Go tests, and the dated-doc cite guard (scripts/check.sh).
+# Firmware host tests that need the wire-os-victor clone, and the tts/stt pytest suites that need
+# their venvs, skip themselves here, as they do on any fresh clone.
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      # Full history: scripts/upstream-drift.sh and gofmt.sh diff against the merge-base with upstream/main.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # upstream/main must exist locally: upstream_base (scripts/lib/upstream-base.sh) takes its
+      # merge-base, and the pin in scripts/upstream-base is an upstream commit not in origin's history.
+      - name: Fetch upstream wire-pod
+        run: |
+          git remote add upstream https://github.com/kercre123/wire-pod.git
+          git fetch --no-tags upstream main
+
+      # Same Go as the dockerfile (golang:1.22.4) and setup.sh (go1.22.4).
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.22.4'
+          cache-dependency-path: chipper/go.sum
+
+      # libopus(file) + pkg-config: cgo for gopkg.in/hraban/opus.v2 in the tested chipper packages.
+      # nftables + unprivileged user namespaces: the wire-pod-guard.nft syntax check and its guard
+      # test (scripts/tests/guard.sh) run nft in a throwaway user+net namespace; Ubuntu 24.04's
+      # AppArmor blocks those by default, and check.sh would only print "skipped".
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopus-dev libopusfile-dev nftables pkg-config
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare -rn true
+
+      # One module at a time with retries (proxy.golang.org resets HTTP/2 streams; see the script).
+      - name: Download Go modules
+        run: docker/go-mod-download.sh chipper
+
+      - name: make check
+        run: make check
