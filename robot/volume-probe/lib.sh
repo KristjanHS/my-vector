@@ -5,10 +5,11 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 main=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")
 # shellcheck source=robot/env.sh
 . "$here/../env.sh"
+wp_auth_require # wire-pod web API token (webui-auth D3)
 so=("${ssh_opts[@]}")
 C="http://$ip:8889/consolefunccall?func="; A=$server/api-sdk
 D=/data/data/com.anki.victor/cache/sound
-serial=$(curl -s "$A/get_sdk_info" | grep -o '"esn":"[^"]*"' | head -1 | cut -d'"' -f4)
+serial=$(curl -s "${wp_auth[@]}" "$A/get_sdk_info" | grep -o '"esn":"[^"]*"' | head -1 | cut -d'"' -f4)
 [[ -n $serial ]] || { echo "FAIL: wire-pod has no robot (is chipper running?)" >&2; exit 2; }
 rtpc() { curl -s -o /dev/null "${C}SetAudioParameter&args=Robot_Vic_Volume_$1+$2"; }
 # Shipped levels: firmware 0008-speech-volume.patch sets Animation 0.1 at audio init; the rest stay 1.0.
@@ -29,5 +30,5 @@ trap 'cap_stop; kg_getout; for h in "${exit_hooks[@]}"; do eval "$h" || true; do
 cap_on() { ssh "${so[@]}" "root@$ip" "rm -f $D/*.wav"; capturing=1; curl -s -o /dev/null "${C}SetWriteAudioOutputCapture&args=true"; }
 # A copy failure (e.g. diskguard removed a capture over 50 MB, ~13 min) is loud: a stale $1 from an earlier run would read as new.
 cap_off() { cap_stop; sleep 1.1; rm -f "$1"; scp -q "${so[@]}" "root@$ip:$D/*.wav" "$1" || echo "WARN: no capture copied to $1" >&2; }
-hold() { curl -s "$A/assume_behavior_control?serial=$serial&priority=high" >/dev/null; sleep 3; }
-release() { reset_rtpcs; curl -s "$A/release_behavior_control?serial=$serial" >/dev/null; }
+hold() { curl -s "${wp_auth[@]}" "$A/assume_behavior_control?serial=$serial&priority=high" >/dev/null; sleep 3; }
+release() { reset_rtpcs; curl -s "${wp_auth[@]}" "$A/release_behavior_control?serial=$serial" >/dev/null; }

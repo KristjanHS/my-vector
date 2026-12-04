@@ -32,7 +32,8 @@ rc=0; PATH="$t/bin:$PATH" WIREPOD_AUTH_HEADER=$t/missing MYVECTOR_QUIET_FILE=$t/
 grep -q "myvector/quiet" "$t/curl.log" && ! grep -q -- "-H @" "$t/curl.log" || die "quiet.sh without the header file: $(cat "$t/curl.log")"
 
 # every curl line that targets wire-pod's web API carries the header (comments excluded)
-callers=(scripts/llm.sh scripts/live-check.sh robot/quiet/quiet.sh)
-bare=$(cd "$dir" && grep -nE 'curl[^|]*(\$WEB|\$server|\$api|\$url|:8080)' "${callers[@]}" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v 'wp_auth' || true)
+mapfile -t callers < <(cd "$dir" && find scripts robot -name '*.sh' -not -path '*/tests/*' -not -path 'robot/work/*' -not -path 'robot/ota/*' -not -path 'robot/backup/*' | sort)
+((${#callers[@]} > 20)) || die "caller scan found only ${#callers[@]} scripts"
+bare=$(cd "$dir" && grep -nE 'curl[^|]*(\$WEB|\$server|\$api|\$url|\$A/|:8080)' "${callers[@]}" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v 'wp_auth' || true)
 [[ -z $bare ]] || die "wire-pod curl without \"\${wp_auth[@]}\":"$'\n'"$bare"
-echo "wirepod-auth OK: helper, llm.sh, quiet.sh, ${#callers[@]} caller files"
+echo "wirepod-auth OK: helper, llm.sh, quiet.sh; ${#callers[@]} scripts' wire-pod curls carry the header"

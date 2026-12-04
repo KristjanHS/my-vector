@@ -21,7 +21,7 @@ done
   { echo "usage: probe.sh [-n N] [-q | -m [-o]] <en-US|et-EE> <voice-samples set> [sample ...] | probe.sh -r <run dir> <lang>" >&2; exit 2; }
 lang=$1; shift
 case $lang in en-US) voice=af_bella phrase="shut up" ;; et-EE) voice=mari phrase="ole vait" ;; *) echo "lang: en-US or et-EE" >&2; exit 2 ;; esac
-saved=$(curl -fsS --max-time 5 "$api/myvector/api/voice" | jq -r '.lang // empty') || { echo "SETUP: wire-pod not up at $api" >&2; exit 2; }
+saved=$(curl -fsS --max-time 5 "${wp_auth[@]}" "$api/myvector/api/voice" | jq -r '.lang // empty') || { echo "SETUP: wire-pod not up at $api" >&2; exit 2; }
 [[ $saved == "$lang" ]] || { echo "SETUP: saved lang is ${saved:-unset}, switch it to $lang in the web UI (STT serves only it)" >&2; exit 2; }
 
 mkdir -p "$W/bin"

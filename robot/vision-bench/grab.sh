@@ -6,6 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 silent=1 # robot sound lock: camera read only, makes no robot sound
 # shellcheck source=robot/env.sh
 . "$here/../env.sh"
+wp_auth_require # wire-pod web API token (webui-auth D3)
 n=${1:-1}
 [[ $n =~ ^[1-9][0-9]*$ ]] || { echo "usage: grab.sh [n]  (n ≥ 1)"; exit 2; }
 out=$robot_dir/work/vision-bench; mkdir -p "$out"
@@ -17,7 +18,7 @@ trap 'rm -f "$tmp"' EXIT
 for ((i = 1; i <= n; i++)); do
   name=$(printf '%02d.jpg' $((last + i)))
   read -rp "set scene $i of $n, Enter to grab $name... " _ </dev/tty || { echo "SETUP: needs a terminal for Enter"; exit 2; }
-  curl -fsS -m 25 -o "$tmp" "$server/api-sdk/fork_capture?serial=$esn" || { echo "FAIL: curl to $server"; rm -f "$tmp"; exit 1; }
+  curl -fsS -m 25 "${wp_auth[@]}" -o "$tmp" "$server/api-sdk/fork_capture?serial=$esn" || { echo "FAIL: curl to $server"; rm -f "$tmp"; exit 1; }
   if [[ $(head -c 2 "$tmp" | od -An -tx1 | tr -d ' ') != ffd8 ]]; then
     echo "FAIL: not a JPEG: $(head -c 200 "$tmp")"; rm -f "$tmp"; exit 1
   fi

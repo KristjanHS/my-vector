@@ -84,8 +84,11 @@ STUB_GITDIR=$src/.git run 1 'FAIL: cannot read .*/series' "$a/apply.sh" --check
 
 # live-check.sh: picker on a voice API that is not JSON; ttsdown on a voice API that errors.
 l=$tmp/lc
-mkdir -p "$l/scripts" "$l/robot/quiet" "$l/secrets/server/jdocs"
+mkdir -p "$l/scripts/lib" "$l/robot/quiet" "$l/secrets/server/jdocs"
 cp "$repo/scripts/live-check.sh" "$l/scripts/"
+cp "$repo/scripts/lib/wirepod-auth.sh" "$l/scripts/lib/"
+echo 'Authorization: Bearer test' >"$tmp/auth.header"
+export WIREPOD_AUTH_HEADER=$tmp/auth.header # never this host's token
 cp "$repo/robot/quiet/guard.sh" "$l/robot/quiet/"
 : >"$l/secrets/server/apiConfig.json"
 echo '{"robots":[{"esn":"00000000"}]}' >"$l/secrets/server/jdocs/botSdkInfo.json"

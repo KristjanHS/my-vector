@@ -5,9 +5,10 @@ set -uo pipefail
 mins=${1:-25}
 # shellcheck source=robot/env.sh
 . "$(dirname "$0")/../env.sh"
+wp_auth_require # wire-pod web API token (webui-auth D3)
 ping -c1 -W2 "$ip" >/dev/null 2>&1 || { echo "FAIL: $ip doesn't answer ping; is he on and on Wi-Fi?" >&2; exit 1; }
 api="$server/api-sdk"
-sdk() { curl -s -m 20 -G "$api/$1" --data-urlencode "serial=$esn" ${2:+--data-urlencode "$2"}; } # encodes spaces in say_text
+sdk() { curl -s -m 20 -G "${wp_auth[@]}" "$api/$1" --data-urlencode "serial=$esn" ${2:+--data-urlencode "$2"}; } # encodes spaces in say_text
 # assume_behavior_control answers success before doing anything; chipper's log is the only confirmation.
 hold() { sdk assume_behavior_control priority=high >/dev/null; }
 

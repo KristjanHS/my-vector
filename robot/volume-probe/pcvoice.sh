@@ -30,7 +30,7 @@ for v in "${voices[@]}"; do
   for i in $(seq "$RUNS"); do # T1: the call returns once the line has played
     quiet_guard # G3: a lock set mid-run stops the next line
     cap_on
-    code=$(curl -s -o "$OUT/t1-$v-$i.json" -w '%{http_code}' -m 60 -H 'Content-Type: application/json' \
+    code=$(curl -s "${wp_auth[@]}" -o "$OUT/t1-$v-$i.json" -w '%{http_code}' -m 60 -H 'Content-Type: application/json' \
       -d "{$pick,\"slow\":$slow,\"text\":\"${WORDS//-/ }\"}" "$server/myvector/api/voice/test?serial=$serial")
     sleep 1
     cap_off "$OUT/t1-${v}-$i.wav"

@@ -6,6 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=robot/env.sh
 silent=1 # robot sound lock: makes no robot sound (shut-up-sleep G2)
 . "$here/../env.sh"
+wp_auth_require # wire-pod web API token (webui-auth D3)
 settings=/data/data/com.anki.victor/persistent/jdocs/vic.RobotSettings.json
 tz=Europe/Tallinn # robot clock + time_zone jdoc (user ruling 2026-11-06; onboarding left America/Los_Angeles)
 flag=/data/data/user-do-not-auto-update
@@ -47,9 +48,9 @@ wirepod_setting() {
 sdk_why=unchecked
 sdk_ready() {
   [[ $sdk_why == unchecked ]] || { [[ -z $sdk_why ]]; return; }
-  local b= c=0 t0=$SECONDS
+  local b="" c=0 t0=$SECONDS
   for _ in $(seq 30); do
-    c=0; b=$(curl -s -m 20 "$server/api-sdk/get_battery?serial=$esn") || c=$?
+    c=0; b=$(curl -s -m 20 "${wp_auth[@]}" "$server/api-sdk/get_battery?serial=$esn") || c=$?
     [[ $b == *'"battery_volts"'* ]] && { sdk_why=; return 0; }
     ((SECONDS - t0 < 60)) || break
     sleep 2
@@ -68,7 +69,7 @@ ensure() {
   [[ -z $follows ]] || wp=$(wirepod_setting "$field")
   if [[ $was == "$want" && (-z $follows || $wp == "$want") ]]; then ok "$label already $want"; return; fi
   if ! sdk_ready; then warn "$label: not set to $want: $sdk_why; robot has ${was:-unknown}"; return; fi
-  if ! curl -sf -m 20 -o /dev/null "$server/api-sdk/$call"; then
+  if ! curl -sf -m 20 -o /dev/null "${wp_auth[@]}" "$server/api-sdk/$call"; then
     warn "$label: set to $want failed at $server (wire-pod or its robot link dropped); robot has ${was:-unknown}"; return
   fi
   now=$was
@@ -76,7 +77,7 @@ ensure() {
   if [[ $now == "$want" ]]; then ok "$label $want (was ${was:-unknown}${follows:+, wire-pod ${wp:-unknown}})"
   else warn "$label: set to $want sent, robot still has ${now:-unknown} after 15 s"; fi
   [[ -n $follows ]] || return
-  curl -sf -m 20 -o /dev/null "$server/api-sdk/get_sdk_settings?serial=$esn" || true
+  curl -sf -m 20 -o /dev/null "${wp_auth[@]}" "$server/api-sdk/get_sdk_settings?serial=$esn" || true
   wp=$(wirepod_setting "$field")
   [[ $wp == "$want" ]] || warn "$label: wire-pod's copy ($jdocs) still has ${wp:-unknown}, want $want; $follows follow it"
 }

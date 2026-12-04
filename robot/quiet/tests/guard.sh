@@ -14,6 +14,7 @@ for c in curl ssh scp; do printf '#!/bin/sh\necho "%s $*" >>"%s/calls"\nexit 7\n
 : >"$tmp/key"
 printf 'ROBOT_ESN=000fake\nROBOT_IP=192.0.2.1\nROBOT_SERVER=192.0.2.2\nROBOT_KEY=%s\n' "$tmp/key" >"$tmp/robot.env"
 export PATH="$tmp/bin:$PATH" ROBOT_ENV="$tmp/robot.env" MYVECTOR_QUIET_FILE="$tmp/quiet-until" MYVECTOR_URL=http://127.0.0.1:9
+echo "Authorization: Bearer test" >"$tmp/auth.header"; export WIREPOD_AUTH_HEADER=$tmp/auth.header # never this host's token
 lock() { echo "$(($(date +%s) + $1)) ${2:--} voice:shut up" >"$MYVECTOR_QUIET_FILE"; }
 printf '. "%s/env.sh"\necho PAST\n' "$robot" >"$tmp/sound.sh"
 printf 'silent=1\n. "%s/env.sh"\necho PAST\n' "$robot" >"$tmp/silent.sh"

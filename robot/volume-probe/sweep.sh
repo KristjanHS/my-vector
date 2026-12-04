@@ -10,7 +10,7 @@ CONDS=${CONDS:-base:shipped Animation:1.0 Animation:0.5 Animation:0.25 Behavior:
 ev() { curl -s -o /dev/null "${C}PostAudioEvent&args=Play__Robot_Vic_Sfx__$1"; sleep 2.5; }
 play() { case $1 in
   chime) ev Wake_Word_On ;; curious) ev Scrn_Curious ;; headup) ev Head_Up_Short_Curious ;; blink) ev Blink ;;
-  voice) curl -s -m 20 "$A/say_text?serial=$serial&text=It+is+two+thirty+p.m." >/dev/null; sleep 0.5 ;; esac; }
+  voice) curl -s -m 20 "${wp_auth[@]}" "$A/say_text?serial=$serial&text=It+is+two+thirty+p.m." >/dev/null; sleep 0.5 ;; esac; }
 on_exit release; hold
 for c in $CONDS; do r=${c%:*} l=${c#*:}; reset_rtpcs; [[ $r == base ]] || rtpc "$r" "$l"
   for s in $SOUNDS; do quiet_guard; cap_on; play "$s"; cap_off "$OUT/${r}_${l}__$s.wav"; done; done

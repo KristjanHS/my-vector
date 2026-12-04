@@ -12,6 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=robot/env.sh
 silent=1 # UD1: a ship never blocks on the sound lock; A2 skips its speech while locked
 . "$here/../env.sh"
+wp_auth_require # wire-pod web API token (webui-auth D3)
 # shellcheck source=robot/lib/logmark.sh
 . "$here/../lib/logmark.sh"
 units=(vic-engine vic-anim vic-robot)
@@ -59,7 +60,7 @@ else echo '  journalctl failed'; fi" 2>/dev/null || echo "(no crash report: SSH 
 }
 die_down() { echo "FAIL: $*" >&2; crash_report >&2; exit 1; }
 docked() {
-  local b; b=$(curl -s -m 20 "$server/api-sdk/get_battery?serial=$esn" || true)
+  local b; b=$(curl -s -m 20 "${wp_auth[@]}" "$server/api-sdk/get_battery?serial=$esn" || true)
   [[ $b == *'"is_on_charger_platform":true'* ]] || die "docked ($1): not on the charger platform: ${b:0:200}"
   local bat; bat=$(jq -r '"level \(["UNKNOWN","LOW","NOMINAL","FULL"][.battery_level // 0] // .battery_level), \((.battery_volts // 0) * 100 | round / 100) V"' <<<"$b" 2>/dev/null || true)
   [[ $b == *'"is_charging":true'* ]] && ok "docked ($1), charging ($bat)" || echo "WARN: docked ($1), not charging ($bat)"
@@ -94,7 +95,7 @@ else ok "units active: $up"; fi
 step "wire-pod link"
 # P1: wire-pod reaches the robot within 20 s (else the setup, not the firmware, is broken).
 end=$((SECONDS + 20))
-until [[ $(curl -s -m 20 "$server/api-sdk/conn_test?serial=$esn" || true) == success ]]; do
+until [[ $(curl -s -m 20 "${wp_auth[@]}" "$server/api-sdk/conn_test?serial=$esn" || true) == success ]]; do
   if ((SECONDS >= end)); then # wire-pod's main-checkout botSdkInfo.json (vars/fork_paths.go BotInfoPath)
     hint=$(botinfo_hint "${robot_dir%/robot}/secrets/server/jdocs/botSdkInfo.json" "$esn" "$ip")
     [[ -z $hint ]] || echo "SETUP: $hint" >&2
@@ -107,7 +108,7 @@ ok "wire-pod conn_test"
 # RPC; a connection made before the deploy restarted vic-cloud kept failing (connection refused) ~13 s after the robot's
 # :443 was open again (2026-11-07, 74dddce), so retry the real call the docked check uses.
 end=$((SECONDS + 60)) w0=$SECONDS
-until b=$(curl -s -m 20 "$server/api-sdk/get_battery?serial=$esn" || true); [[ $b == *'"battery_volts"'* ]]; do
+until b=$(curl -s -m 20 "${wp_auth[@]}" "$server/api-sdk/get_battery?serial=$esn" || true); [[ $b == *'"battery_volts"'* ]]; do
   ((SECONDS < end)) || die "SDK via wire-pod: get_battery failing after 60 s: ${b:0:200}"; sleep 2
 done
 ok "SDK via wire-pod: get_battery answers (waited $((SECONDS - w0)) s)"
@@ -158,7 +159,7 @@ EOF
 }
 logcheck start
 
-sdk() { curl -s -m "${sdk_m:-20}" "$server/api-sdk/$1?serial=$esn${2:+&$2}" || true; } # curl -m from sdk_m, default 20 s
+sdk() { curl -s -m "${sdk_m:-20}" "${wp_auth[@]}" "$server/api-sdk/$1?serial=$esn${2:+&$2}" || true; } # curl -m from sdk_m, default 20 s
 if ((!full)); then
   # A2 under behavior control, as in the full run.
   sdk assume_behavior_control >/dev/null
@@ -231,7 +232,7 @@ ok "A2 caption shown"
 # By ear: exclamation, colon/comma pauses, numbers, question rise, several streamed sentences. English counts "one, two, three";
 # Estonian has õ/ä/ö/ü and tts/et_text.py's time ("seitse kolmkümmend kolm") and day-ordinal ("kuues november") readings of the current time and date.
 said="Hello! This is Vector's speech test: one, two, three. Can you hear me clearly?"
-if [[ $(curl -s -m 5 "$server/myvector/api/voice" | jq -r .lang 2>/dev/null) == et-EE ]]; then
+if [[ $(curl -s -m 5 "${wp_auth[@]}" "$server/myvector/api/voice" | jq -r .lang 2>/dev/null) == et-EE ]]; then
   et_months=(jaanuar veebruar märts aprill mai juuni juuli august september oktoober november detsember)
   said="Tere! See on Vectori kõnetest: kell on $(date +%H:%M), täna on $(date +%-d). ${et_months[$(date +%-m) - 1]}. Kõik töötab, kas sa kuuled mind hästi?"
   ((full)) || said="Tere, kõik töötab."
@@ -253,7 +254,7 @@ sdk release_behavior_control >/dev/null
 step "A3 log-level intent"
 # A3: patch 0007's app intents turn vic-engine DEBUG on (marker + the DEBUG probe line, channel filtered at rest) and off.
 ssh_ "grep -qF my-vector.LogLevel /anki/lib/libcozmo_engine.so" || die "A3: firmware lacks patch 0007; skipped the log-level intent"
-intent() { curl -s -m 10 "$server/api-sdk/cloud_intent?serial=$esn&intent=$1" >/dev/null || true; }
+intent() { curl -s -m 10 "${wp_auth[@]}" "$server/api-sdk/cloud_intent?serial=$esn&intent=$1" >/dev/null || true; }
 seen() { # seen <ERE>...: every pattern appears in /var/log/messages* after the log_mark $tag within 10 s; $new = the lines seen
   local end=$((SECONDS + 10)) p miss
   while :; do

@@ -3,6 +3,7 @@
 lib_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=robot/env.sh
 . "$lib_dir/../env.sh"
+wp_auth_require # wire-pod web API token (webui-auth D3)
 # shellcheck disable=SC2034 # read by the sourcing scripts
 tts=${TTS_URL:-http://127.0.0.1:8091} stt=${STT_URL:-http://127.0.0.1:8092} api=${WIREPOD_URL:-http://127.0.0.1:8080}
 ffmpeg=$(command -v ffmpeg || echo /opt/ffmpeg/ffmpeg)

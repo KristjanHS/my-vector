@@ -48,7 +48,8 @@ timeout 30 "$tmp/t" "$here/tts-urls.txt" || rc=$?
 vp=$tmp/vp
 mkdir -p "$vp/robot/firmware" "$vp/robot/diskguard" "$vp/robot/logkeep" "$vp/robot/sshkey" "$vp/robot/hostkey" "$vp/robot/epod" "$vp/robot/tailscale" "$vp/robot/netguard" "$vp/bin" "$vp/secrets/server/jdocs"
 mkdir -p "$vp/robot/quiet" && cp "$fw/../env.sh" "$vp/robot/" && cp "$fw/../quiet/guard.sh" "$vp/robot/quiet/"
-mkdir -p "$vp/scripts/lib" && cp "$fw/../../scripts/lib/settings.sh" "$vp/scripts/lib/"
+mkdir -p "$vp/scripts/lib" && cp "$fw/../../scripts/lib/settings.sh" "$fw/../../scripts/lib/wirepod-auth.sh" "$vp/scripts/lib/"
+echo "Authorization: Bearer test" >"$vp/auth.header"; export WIREPOD_AUTH_HEADER=$vp/auth.header # never this host's token
 cp "$fw/voice-push.sh" "$fw/settings.sh" "$vp/robot/firmware/"
 printf '#!/bin/sh\necho diskguard stub\n' >"$vp/robot/diskguard/apply.sh"
 printf '#!/bin/sh\necho logkeep stub\n' >"$vp/robot/logkeep/apply.sh"
@@ -128,6 +129,8 @@ settings_run() {
   printf '%s\n' "$3" >"$vp/secrets/server/myvectorConfig.json"
   : >"$vp/curl.log" && : >"$vp/voice.json" && : >"$vp/order.log"
   rc=0; out=$(vp_run settings.sh) || rc=$?
+  # webui-auth D3: every wire-pod SDK call carries the bearer header file
+  ! grep api-sdk/ "$vp/curl.log" | grep -qv -- "-H @$vp/auth.header" || die "settings.sh api-sdk curl without the auth header: $(cat "$vp/curl.log")"
 }
 settings_run true false '{"lang": "et-EE", "t2": "af_heart", "t2_et": "mari", "slow": 1.1}'
 [[ $rc == 0 && ! -s $vp/curl.log && $out == *"hostkey stub"*"sshkey stub"* ]] || die "settings.sh, all in place: exit $rc, curl $(cat "$vp/curl.log"): $out"
