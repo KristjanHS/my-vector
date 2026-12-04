@@ -38,6 +38,11 @@ mux_open() { # a dead master's socket file would make the new one run unmultiple
 mux_close() { ssh "${ssh_opts[@]}" -O exit "root@$ip" 2>/dev/null || true; }
 # The clone's build/deploy-v.sh reads the robot IP from <clone>/robot_ip.txt.
 write_clone_ip() { [[ -d $1 ]] || { echo "SETUP: no victor clone at $1" >&2; exit 2; }; printf '%s\n' "$ip" >"$1/robot_ip.txt"; }
+# wire-pod web API bearer header (webui-auth D3): curl "${wp_auth[@]}" "$server/…"; wp_auth_require exits 2 when the token file is missing.
+wp_auth_lib=$(dirname "${BASH_SOURCE[0]}")/../scripts/lib/wirepod-auth.sh
+[[ -f $wp_auth_lib ]] || wp_auth_lib=${robot_dir%/robot}/scripts/lib/wirepod-auth.sh # a robot/-only test copy: the main checkout's
+# shellcheck source=scripts/lib/wirepod-auth.sh
+. "$wp_auth_lib" || { echo "SETUP: no $wp_auth_lib" >&2; exit 2; }
 # Robot sound lock (shut-up-sleep G1): a sound script exits 3 here while locked; a silent script sets silent=1 before sourcing.
 # shellcheck source=robot/quiet/guard.sh
 . "$(dirname "${BASH_SOURCE[0]}")/quiet/guard.sh"

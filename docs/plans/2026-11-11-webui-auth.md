@@ -1,6 +1,6 @@
 # Web-UI auth on :80 / :8080 (T4)
 
-Status: Stages 1–2 committed (not shipped — no `make ship`/`make server-pin` before Stage 3.2); next Stage 3.1. Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
+Status: Stages 1–2 + 3.1 committed (not shipped — no `make ship`/`make server-pin` before Stage 3.2); next Stage 3.2. Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
 T4 part only ("auth on the web API"). Out of scope: TTS :8091, chipper gRPC :443/:8084 (and its private `/ok` mux),
 hotspot/router. The nft guard (`scripts/wire-pod-guard.nft`) stays as the outer layer. Every `[USER]` step is a live run:
 Claude asks first. A step that makes robot sound runs only after `robot/quiet/quiet.sh status` ≠ 3 and the user's yes,
@@ -31,6 +31,7 @@ files) would grow the upstream diff and miss any route an upstream merge adds.
 | D12 | BLE setup after a factory reset: credentials exist from the first start (D4), so the user logs in, then runs the wizard (`initial.js`, `ble.js` → `/api-ble/*`, `/api/*`) as today; the robot's only HTTP call in that flow is D5's `get_ota`. No chicken-and-egg. | — |
 | D13 | :80 gets the same handler as :8080 (one policy); narrowing :80 to `/ok` only is not done. | D1 |
 | D14 | Own password: `go run ./pkg/myvector/webauth/cmd/passwd` (reads stdin, rewrites the hash in `WebAuthPath`, deletes `WebPasswordPath`); `make webauth-passwd` wraps it. | `webauth/cmd/passwd/`; `Makefile` |
+| D15 | (2026-12-04) Claude runs `make ship` + Stage 5 rows 0–3 right after 3.2 (re-pins the down wire-pod.service); rows 4, 5, 7 stay `[USER]`. 3.2 also covers `robot/vision-bench/grab.sh` (`$server/api-sdk/fork_capture`, added after this plan). Helper: `wp_auth` = `()` when the file is missing, `wp_auth_require` = the SETUP exit 2, so silent robot scripts sourcing `env.sh` never need the token. | Stage 3 |
 | DK | Key readback after login → see `[USER DECISION] DK`; default B. | Stage 4 |
 
 ### [USER DECISION] DK — can a logged-in browser still read the stored API keys?

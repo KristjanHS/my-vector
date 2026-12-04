@@ -15,6 +15,8 @@ fails=0
 pass() { echo "ok   $*"; }
 fail() { echo "FAIL $*"; fails=$((fails + 1)); }
 setup() { echo "SETUP: $*" >&2; exit 2; }
+# shellcheck source=scripts/lib/wirepod-auth.sh
+. "$repo/scripts/lib/wirepod-auth.sh" # wp_auth: the web API's bearer header (webui-auth D3); checks touching $api call wp_auth_require
 
 synth() { # synth <voice> <lang> <text> <out.pcm>
   jq -nc --arg t "$3" --arg v "$1" --arg l "$2" '{text: $t, voice: $v, lang: $l}' |
@@ -26,7 +28,8 @@ transcribe() { # transcribe <lang> <file.pcm> → text
 norm() { tr '[:upper:]' '[:lower:]' | tr -d '[:punct:]' | tr -s ' ' | sed 's/^ //; s/ $//'; }
 need_lang() { # need_lang <lang>: STT serves only the saved language
   local api=${WIREPOD_URL:-http://127.0.0.1:8080} got
-  got=$(curl -fsS --max-time 5 "$api/myvector/api/voice" | jq -r '.lang // empty') || setup "wire-pod not up at $api"
+  wp_auth_require
+  got=$(curl -fsS --max-time 5 "${wp_auth[@]}" "$api/myvector/api/voice" | jq -r '.lang // empty') || setup "wire-pod not up at $api"
   [[ $got == "$1" ]] || setup "saved lang is ${got:-unset}, this check needs $1 (switch it in the web UI)"
 }
 # routeprobe must write nothing under secrets/server/ (vars.ReadConfig rewrites apiConfig.json): mtimes before/after
@@ -59,8 +62,9 @@ check_stt() {
 
 check_picker() {
   local api=${WIREPOD_URL:-http://127.0.0.1:8080} v models feed l p m r body
-  v=$(curl -fsS --max-time 5 "$api/myvector/api/voice") || setup "wire-pod not up at $api"
-  models=$(curl -fsS --max-time 30 "$api/myvector/api/llm/models")
+  wp_auth_require
+  v=$(curl -fsS --max-time 5 "${wp_auth[@]}" "$api/myvector/api/voice") || setup "wire-pod not up at $api"
+  models=$(curl -fsS --max-time 30 "${wp_auth[@]}" "$api/myvector/api/llm/models")
   [[ $(jq -r '.ollama.error // empty' <<<"$models") == "" ]] && pass "ollama list reachable" || fail "ollama list: $(jq -r .ollama.error <<<"$models")"
   # saved + default profiles, plus Claude Haiku in both languages: listed, and Test answers OK
   feed=$({ jq -r '(.llm, .defaults) | to_entries[] | "\(.key) \(.value.provider) \(.value.model)"' <<<"$v" &&
@@ -69,14 +73,14 @@ check_picker() {
     if [[ $p == ollama ]]; then jq -e --arg m "$m" '.ollama.models | index($m)' <<<"$models" >/dev/null || fail "$l $m not in ollama list"
     else jq -e --arg m "$m" '[.claude.models[].id] | index($m)' <<<"$models" >/dev/null || fail "$l $m not in claude list"; fi
     r=$(jq -nc --arg l "$l" --arg p "$p" --arg m "$m" '{lang: $l, provider: $p, model: $m}' |
-      curl -sS --max-time 120 -H 'Content-Type: application/json' -d @- "$api/myvector/api/llm/test")
+      curl -sS --max-time 120 -H 'Content-Type: application/json' -d @- "${wp_auth[@]}" "$api/myvector/api/llm/test")
     if jq -e '.reply | test("ok"; "i")' <<<"$r" >/dev/null 2>&1; then pass "test $l $p $m: $(jq -r '"\(.reply) \(.ms) ms"' <<<"$r")"
     else fail "test $l $p $m: $r"; fi
   done <<<"$feed"
   # key hygiene: no full key outside the gitignored fork config
   [[ $(grep -c sk-ant "$repo/secrets/server/apiConfig.json" 2>/dev/null || true) == 0 ]] && pass "apiConfig.json holds no Claude key" || fail "apiConfig.json holds a Claude key"
   for r in /api/get_kg_api /myvector/api/voice; do
-    body=$(curl -fsS --max-time 5 "$api$r") || { fail "fetch $r"; continue; }
+    body=$(curl -fsS --max-time 5 "${wp_auth[@]}" "$api$r") || { fail "fetch $r"; continue; }
     grep -qE 'sk-ant-[A-Za-z0-9_-]{20,}' <<<"$body" && fail "full key served by $r" || pass "no full key in $r"
   done
   git -C "$repo" check-ignore -q secrets/server/myvectorConfig.json && pass "myvectorConfig.json gitignored" || fail "myvectorConfig.json not gitignored"
@@ -120,10 +124,10 @@ check_clock() {
   need_lang et-EE
   # each take is a fresh Piper sample that can blur "Kell" (tts/server.py PIPER_NOISE) → up to 3 takes; a service error FAILs at once
   for t in 08:05 20:47 12:00; do
-    heard=() got= filler=
+    heard=() got="" filler=""
     for take in 1 2 3; do
       synth mari et-EE "$t" "$f" || { heard+=("tts failed"); break; }
-      got=$(transcribe et-EE "$f") || { got= heard+=("stt failed (saved lang must be et-EE)"); break; }
+      got=$(transcribe et-EE "$f") || { got="" heard+=("stt failed (saved lang must be et-EE)"); break; }
       heard+=("$got")
       [[ $got =~ (kuni|või) ]] && filler=1 # mari's digit-seam filler (tts/et_text.py _time): any take fails, no retry
       [[ $got =~ ^Kell\ on\  ]] && break
@@ -137,13 +141,14 @@ check_ttsdown() {
   # shellcheck source=robot/quiet/guard.sh
   . "$repo/robot/quiet/guard.sh" && quiet_guard # Vector speaks: obeys the sound lock (G4)
   local api=${WIREPOD_URL:-http://127.0.0.1:8080} esn v lang t1 r one="Test one." two="Test two."
+  wp_auth_require
   esn=$(jq -r '.robots[0].esn // empty' "$repo/secrets/server/jdocs/botSdkInfo.json" 2>/dev/null) || true
   [[ -n $esn ]] || setup "no robot in secrets/server/jdocs/botSdkInfo.json"
-  v=$(curl -fsS --max-time 5 "$api/myvector/api/voice" | jq -r '"\(.lang) \(if .lang == "et-EE" then .t1_et else .t1 end)"') &&
+  v=$(curl -fsS --max-time 5 "${wp_auth[@]}" "$api/myvector/api/voice" | jq -r '"\(.lang) \(if .lang == "et-EE" then .t1_et else .t1 end)"') &&
     read -r lang t1 <<<"$v" && [[ -n ${t1:-} ]] || setup "wire-pod not up"
   [[ $t1 != stock ]] || setup "T1 is stock for the saved lang: nothing to fall back from"
   [[ $lang != et-EE ]] || one="Proov üks." two="Proov kaks." # the saved lang's voice reads its own language
-  say() { curl -sS --max-time 35 "$api/api-sdk/fork_say?serial=$esn" --data-urlencode "text=$1"; }
+  say() { curl -sS --max-time 35 "${wp_auth[@]}" "$api/api-sdk/fork_say?serial=$esn" --data-urlencode "text=$1"; }
   r=$(say "$one") || r="curl failed: $?"
   [[ $r == "FINISHED $t1" ]] && pass "TTS up → $r" || fail "TTS up: want FINISHED $t1, got $r"
   sudo systemctl stop myvector-tts || setup "sudo refused"

@@ -26,13 +26,16 @@ WORK=$ROOT/robot/work/llm
 KEYS=${LLM_KEYS:-$HOME/.config/my-vector/keys.env}
 GO=/usr/local/go/bin/go
 mkdir -p "$WORK"
+# shellcheck source=/dev/null # the keys file is outside the repo
 if [[ -f $KEYS ]]; then set -a; . "$KEYS"; set +a; fi
+# shellcheck source=scripts/lib/wirepod-auth.sh
+. "$ROOT/scripts/lib/wirepod-auth.sh" # wp_auth: the web API's bearer header (webui-auth D3)
 HA_URL=${HA_URL:-http://localhost:8123}
 
 die() { echo "error: $*" >&2; exit 1; }
 need_key() { [[ -n ${!1:-} ]] || die "$1 is not set — add $1=... to $KEYS (chmod 600)"; }
-get_kg() { curl -fsS -m 5 "$WEB/api/get_kg_api" || die "wire-pod web API not answering at $WEB — run: make start"; }
-set_kg() { curl -fsS -m 5 -X POST "$WEB/api/set_kg_api" -H 'Content-Type: application/json' -d @- >/dev/null; }
+get_kg() { wp_auth_require; curl -fsS -m 5 "${wp_auth[@]}" "$WEB/api/get_kg_api" || die "wire-pod web API not answering at $WEB — run: make start"; }
+set_kg() { wp_auth_require; curl -fsS -m 5 "${wp_auth[@]}" -X POST "$WEB/api/set_kg_api" -H 'Content-Type: application/json' -d @- >/dev/null; }
 
 show() {
   get_kg | python3 -I -c 'import json,sys
@@ -57,7 +60,7 @@ use() {
   preset "$1"; shift
   if [[ $# -gt 0 && $1 != --* ]]; then M=$1; shift; fi
   # The three switches keep their saved value unless a flag sets them (9.5: a bare `use` once dropped intentgraph).
-  local cmds ig rem prompt= voice= saved
+  local cmds ig rem prompt="" voice="" saved
   saved=$(get_kg | python3 -I -c 'import json,sys
 d=json.load(sys.stdin); print(*(str(d.get(k) is True).lower() for k in ("commands_enable","intentgraph","save_chat")))')
   read -r cmds ig rem <<<"$saved"
@@ -216,6 +219,7 @@ ha_plugin() {
   echo "built $so — run: make start, then check the log for: Action func in plugin commandha.so is OK"
 }
 
+case ${1:-} in show | backup | restore | off | use | ping) wp_auth_require ;; esac # SETUP up front, not inside a pipe
 case ${1:-} in
   show) show ;;
   backup) f=$WORK/kg-$(date +%Y%m%d-%H%M%S).json
