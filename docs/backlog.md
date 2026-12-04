@@ -16,7 +16,7 @@
 - Follow-up "jah" by voice (`2026-11-07-follow-up-listening.md` (docs/plans/) 7.5, after 7.3's ship): `mkdir robot/work/et-stt/mic` (capture is on only while it exists), answer a follow-up with "jah", then `robot/work/et-stt/venv/bin/python et-stt/nospeech.py --max 0.6 <newest robot/work/et-stt/mic/*.ogg>` must exit 0.
 - SDK audio orphan live (`2026-11-09-sdk-audio-orphan.md` (docs/plans/)): `make ship` (patch 0019 + vic-cloud gateway), then `voiceprobe overlap` — B refused (ResourceExhausted), A/C/D/F hear PlaybackComplete, no `starved` / `VERIFY(_audioPrepared)` line.
 - Answer conn + prepare race live (`2026-11-09-answer-conn-and-prepare-race.md` (docs/plans/)): `make ship` (patch 0021), then `voiceprobe race` PASS, a touch mid-answer cuts the sentence, wire-pod :443 conns (`ss`) flat after 5 answers.
-- WiFi baseline live (`2026-11-07-wifi-baseline-hardening.md` (docs/plans/) 6.1): the 6.1 ranked e2e (silent) — run it before Vector's first off-LAN test.
+- WiFi baseline live (`2026-11-07-wifi-baseline-hardening.md` (docs/plans/) 6.1): rows 1–3 + route PASS 2026-12-04; left: `scripts/live-check.sh stt` (saved lang en-US first) and row 5 `make ship`.
 - WiFi baseline keys + leftovers (same plan, 4.1/1.2/2.1): confirm `secrets/myvector_ed25519` is in the password manager; `make server-pin` nft 8084 check; live `robot/diskguard/apply.sh`.
 - et active listening: no Ollama model reached the `listenprobe` bar (`2026-11-07-et-listen-model.md` (docs/plans/) W1) — next lever owed.
 - LLM picker page by eye (`2026-11-06-llm-picker-page.md` (docs/plans/) Stage 5 §2 items 3+5): Ollama-down warning, cleared key → Claude disabled + 400, upstream Knowledge save keeps the fork profile.
