@@ -31,7 +31,7 @@ if [[ -f $KEYS ]]; then set -a; . "$KEYS"; set +a; fi
 # shellcheck source=scripts/lib/wirepod-auth.sh
 . "$ROOT/scripts/lib/wirepod-auth.sh" # wp_auth: the web API's bearer header (webui-auth D3)
 HA_URL=${HA_URL:-http://localhost:8123}
-KG_CONFIG=${WIREPOD_API_CONFIG:-$(dirname "$wp_auth_header")/server/apiConfig.json} # the stored key (the web API masks it)
+KG_CONFIG=${WIREPOD_API_CONFIG:-$wp_main/secrets/server/apiConfig.json} # the stored key (the web API masks it)
 
 die() { echo "error: $*" >&2; exit 1; }
 need_key() { [[ -n ${!1:-} ]] || die "$1 is not set — add $1=... to $KEYS (chmod 600)"; }

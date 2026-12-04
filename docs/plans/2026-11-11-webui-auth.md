@@ -1,6 +1,6 @@
 # Web-UI auth on :80 / :8080 (T4)
 
-Status: Stages 1–3 shipped (`ship/20261204-1858-5a2b59b`); Stage 5 rows 0–3 PASS 2026-12-04 (401/401/200, `/ok` 200 laptop + robot, netguard selftest PASS). Stage 4 (DK = B) committed, not shipped. Next: Stage 5 row 8 review; rows 2 (masked body) and 4/5/7 after the next ship. Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
+Status: Stages 1–3 shipped (`ship/20261204-1858-5a2b59b`); Stage 5 rows 0–3 PASS 2026-12-04 (401/401/200, `/ok` 200 laptop + robot, netguard selftest PASS). Stage 4 (DK = B) committed, not shipped. Row 8 review fixed (key bound to provider/endpoint, logs scrubbed). Next: rows 2 (masked body) and 4/5/7 after the next ship. Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
 T4 part only ("auth on the web API"). Out of scope: TTS :8091, chipper gRPC :443/:8084 (and its private `/ok` mux),
 hotspot/router. The nft guard (`scripts/wire-pod-guard.nft`) stays as the outer layer. Every `[USER]` step is a live run:
 Claude asks first. A step that makes robot sound runs only after `robot/quiet/quiet.sh status` ≠ 3 and the user's yes,
@@ -32,7 +32,7 @@ files) would grow the upstream diff and miss any route an upstream merge adds.
 | D13 | :80 gets the same handler as :8080 (one policy); narrowing :80 to `/ok` only is not done. | D1 |
 | D14 | Own password: `go run ./pkg/myvector/webauth/cmd/passwd` (reads stdin, rewrites the hash in `WebAuthPath`, deletes `WebPasswordPath`); `make webauth-passwd` wraps it. | `webauth/cmd/passwd/`; `Makefile` |
 | D15 | (2026-12-04) Claude runs `make ship` + Stage 5 rows 0–3 right after 3.2 (re-pins the down wire-pod.service); rows 4, 5, 7 stay `[USER]`. 3.2 also covers `robot/vision-bench/grab.sh` (`$server/api-sdk/fork_capture`, added after this plan). Helper: `wp_auth` = `()` when the file is missing, `wp_auth_require` = the SETUP exit 2, so silent robot scripts sourcing `env.sh` never need the token. | Stage 3 |
-| DK | (2026-12-04, ruled B) Write-only keys for every caller, bearer included: the three readers return `MaskedKey`; a `set_*` body carrying it keeps the stored key. Local readers needing the key read `apiConfig.json` (4.2). | Stage 4 |
+| DK | (2026-12-04, ruled B) Write-only keys for every caller, bearer included: the three readers return `MaskedKey`; a `set_*` body carrying it (or, for kg, omitting `key`) keeps the stored key unless it changes provider/endpoint (400: re-enter the key); `get_logs`/`get_debug_logs` scrub stored keys. Local readers needing the key read `apiConfig.json` (4.2). | Stage 4 |
 
 ## Constants (source = `webauth` consts / `vars/fork_paths.go`)
 

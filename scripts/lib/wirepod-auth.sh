@@ -6,7 +6,8 @@
 # wp_auth_require exits 2 with a SETUP line when it is missing.
 _wp_common=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
   _wp_common=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.git # git refused (root on a user-owned repo): this checkout
-wp_auth_header=${WIREPOD_AUTH_HEADER:-$(dirname "$_wp_common")/secrets/wirepod-auth.header}
+wp_main=$(dirname "$_wp_common") # the main checkout (secrets/ lives there)
+wp_auth_header=${WIREPOD_AUTH_HEADER:-$wp_main/secrets/wirepod-auth.header}
 unset _wp_common
 wp_auth=()
 [[ -r $wp_auth_header ]] && wp_auth=(-H "@$wp_auth_header")

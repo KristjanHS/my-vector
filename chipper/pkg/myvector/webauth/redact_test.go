@@ -10,45 +10,59 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
-// keyGuardStub: upstream-shaped key replies and set_* handlers that record the body they decode.
-func keyGuardStub(t *testing.T) (*guard, *string) {
+// keyGuardStub: upstream-shaped handlers (real vars types, upstream's CORS headers) over stored test keys;
+// set_* handlers record the body they get. bad = every reply is unparsable.
+func keyGuardStub(t *testing.T, bad bool) (*guard, *string) {
 	_, s := testGuard(t)
+	old := vars.APIConfig
+	t.Cleanup(func() { vars.APIConfig = old })
+	vars.APIConfig.Knowledge.Key, vars.APIConfig.Knowledge.Provider, vars.APIConfig.Knowledge.Endpoint = "kg-SECRET", "custom", "https://api.anthropic.com/v1"
+	vars.APIConfig.Knowledge.Model = "m"
+	vars.APIConfig.Weather.Key, vars.APIConfig.Weather.Provider = "wkey-SECRET", "openweathermap"
 	var seen string
 	mux := http.NewServeMux()
-	reply := map[string]string{
-		"/api/get_config":      `{"weather":{"enable":true,"key":"wkey-SECRET","provider":"x"},"knowledge":{"key":"kg-SECRET","model":"m","top_p":1},"server":{"port":"443"}}`,
-		"/api/get_kg_api":      `{"key":"kg-SECRET","model":"m"}`,
-		"/api/get_weather_api": `{"enable":false,"key":"","provider":""}`,
-		"/api/get_kg_bad":      `not json kg-SECRET`,
+	reply := map[string]any{
+		"/api/get_config":      vars.APIConfig,
+		"/api/get_kg_api":      vars.APIConfig.Knowledge,
+		"/api/get_weather_api": struct{ Key, Provider string }{Key: "", Provider: ""},
 	}
-	for p, body := range reply {
-		body := body
+	for p, v := range reply {
+		v := v
 		mux.HandleFunc(p, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "*")
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(body + "\n"))
+			if bad {
+				w.Write([]byte("not json kg-SECRET\n"))
+				return
+			}
+			json.NewEncoder(w).Encode(v)
 		})
 	}
+	mux.HandleFunc("/api/get_logs", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`Get "https://api.openweathermap.org/data/2.5/weather?q=x&appid=wkey-SECRET": dial tcp: timeout` + "\n"))
+	})
 	rec := func(w http.ResponseWriter, r *http.Request) { b, _ := io.ReadAll(r.Body); seen = string(b) }
 	mux.HandleFunc("/api/set_kg_api", rec)
 	mux.HandleFunc("/api/set_weather_api", rec)
 	return newGuard(s, mux), &seen
 }
 
+var bearerHdr = map[string]string{"Authorization": "Bearer " + testTok}
+
 func TestRedactKeys(t *testing.T) {
-	g, _ := keyGuardStub(t)
-	redactPaths["/api/get_kg_bad"] = [][]string{{"key"}}
-	t.Cleanup(func() { delete(redactPaths, "/api/get_kg_bad") })
-	auth := map[string]string{"Authorization": "Bearer " + testTok}
+	g, _ := keyGuardStub(t, false)
 	for _, tc := range []struct {
 		target string
 		want   []string // substrings the reply must hold
 	}{
-		{"/api/get_config", []string{`"knowledge":{"key":"********"`, `"weather":{"enable":true,"key":"********"`, `"model":"m"`, `"port":"443"`}},
+		{"/api/get_config", []string{`"key":"********","model":"m"`, `"weather":{"enable":false,"key":"********"`}},
 		{"/api/get_kg_api", []string{`"key":"********"`, `"model":"m"`}},
-		{"/api/get_weather_api", []string{`"key":""`}},
+		{"/api/get_weather_api", []string{`"Key":""`}},
+		{"/api/get_logs", []string{"appid=********"}},
 	} {
 		for _, m := range []string{http.MethodGet, http.MethodPost} {
-			w := g.do(req{method: m, target: tc.target, hdr: auth})
+			w := g.do(req{method: m, target: tc.target, hdr: bearerHdr})
 			body := w.Body.String()
 			if w.Code != 200 || strings.Contains(body, "SECRET") {
 				t.Errorf("%s %s: %d leaks a key: %s", m, tc.target, w.Code, body)
@@ -63,35 +77,54 @@ func TestRedactKeys(t *testing.T) {
 			}
 		}
 	}
-	w := g.do(req{target: "/api/get_kg_bad", hdr: auth})
+	g, _ = keyGuardStub(t, true)
+	w := g.do(req{target: "/api/get_kg_api", hdr: bearerHdr})
 	if w.Code != http.StatusBadGateway || strings.Contains(w.Body.String(), "SECRET") {
 		t.Errorf("unparsable key reply: %d %q, want 502 without the body", w.Code, w.Body.String())
 	}
 }
 
 func TestMaskedKeyRoundTrip(t *testing.T) {
-	g, seen := keyGuardStub(t)
-	old := vars.APIConfig
-	t.Cleanup(func() { vars.APIConfig = old })
-	vars.APIConfig.Knowledge.Key, vars.APIConfig.Weather.Key = "kg-SECRET", "wkey-SECRET"
-	auth := map[string]string{"Authorization": "Bearer " + testTok}
+	g, seen := keyGuardStub(t, false)
 	for _, tc := range []struct{ target, body, wantKey string }{
-		{"/api/set_kg_api", `{"key":"********","model":"m2"}`, "kg-SECRET"},
-		{"/api/set_weather_api", `{"key":"********","provider":"p"}`, "wkey-SECRET"},
-		{"/api/set_kg_api", `{"key":"new-key","model":"m2"}`, "new-key"},
+		{"/api/set_kg_api", `{"key":"********","model":"m2","provider":"custom","endpoint":"https://api.anthropic.com/v1"}`, "kg-SECRET"},
+		{"/api/set_weather_api", `{"key":"********","provider":"openweathermap"}`, "wkey-SECRET"},
+		{"/api/set_kg_api", `{"key":"new-key","provider":"custom","endpoint":"https://other/v1"}`, "new-key"},
 	} {
-		g.do(req{method: http.MethodPost, target: tc.target, body: tc.body, hdr: auth})
+		*seen = ""
+		w := g.do(req{method: http.MethodPost, target: tc.target, body: tc.body, hdr: bearerHdr})
 		var got map[string]any
 		if err := json.Unmarshal([]byte(*seen), &got); err != nil || got["key"] != tc.wantKey {
-			t.Errorf("%s %s: upstream saw %q, want key %q", tc.target, tc.body, *seen, tc.wantKey)
+			t.Errorf("%s %s: %d, upstream saw %q, want key %q", tc.target, tc.body, w.Code, *seen, tc.wantKey)
 		}
 	}
-	g.do(req{method: http.MethodPost, target: "/api/set_kg_api", body: `{"enable":false}`, hdr: auth})
+	*seen = ""
+	g.do(req{method: http.MethodPost, target: "/api/set_kg_api", body: `{"enable":false}`, hdr: bearerHdr})
 	if *seen != `{"enable":false}` {
 		t.Errorf("body without a key changed: %q", *seen)
 	}
-	w := g.do(req{method: http.MethodPost, target: "/api/set_kg_api", body: strings.Repeat("x", maxKeyBody+1), hdr: auth})
-	if w.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("oversized set body: %d, want 413", w.Code)
+}
+
+// A kept key must not follow a new destination, nor reach upstream through a body it decodes differently.
+func TestMaskedKeyRefused(t *testing.T) {
+	g, seen := keyGuardStub(t, false)
+	for _, tc := range []struct {
+		target, body string
+		want         int
+	}{
+		{"/api/set_kg_api", `{"provider":"custom","endpoint":"https://evil/v1"}`, 400},
+		{"/api/set_kg_api", `{"key":"********","endpoint":"https://evil/v1"}`, 400},
+		{"/api/set_kg_api", `{"Endpoint":"https://evil/v1"}`, 400},
+		{"/api/set_kg_api", `{"key":"********","provider":"openai"}`, 400},
+		{"/api/set_kg_api", `{"enable":true}{"endpoint":"https://evil/v1"}`, 400},
+		{"/api/set_kg_api", `{"key":"********","Key":"x"}`, 400},
+		{"/api/set_weather_api", `{"key":"********","provider":"weatherapi"}`, 400},
+		{"/api/set_kg_api", strings.Repeat("x", maxKeyBody+1), 413},
+	} {
+		*seen = ""
+		w := g.do(req{method: http.MethodPost, target: tc.target, body: tc.body, hdr: bearerHdr})
+		if w.Code != tc.want || *seen != "" {
+			t.Errorf("%s %.60s: %d (upstream saw %q), want %d", tc.target, tc.body, w.Code, *seen, tc.want)
+		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
@@ -22,31 +23,55 @@ var redactPaths = map[string][][]string{
 	"/api/get_weather_api": {{"key"}},
 }
 
-// storedKey: the key a set_* body carrying MaskedKey keeps.
-var storedKey = map[string]func() string{
-	"/api/set_kg_api":      func() string { return vars.APIConfig.Knowledge.Key },
-	"/api/set_weather_api": func() string { return vars.APIConfig.Weather.Key },
+// scrubPaths: replies where upstream may have logged a key (weather's url.Error carries &appid=<key>).
+var scrubPaths = map[string]bool{"/api/get_logs": true, "/api/get_debug_logs": true}
+
+// keySlot: a set_* endpoint's stored key and the fields that decide where it is sent.
+type keySlot struct {
+	key   func() string
+	dest  func() map[string]string
+	merge bool // upstream decodes into the stored struct, so an absent "key" keeps it
+}
+
+var storedKey = map[string]keySlot{
+	"/api/set_kg_api": {
+		key: func() string { return vars.APIConfig.Knowledge.Key },
+		dest: func() map[string]string {
+			return map[string]string{"provider": vars.APIConfig.Knowledge.Provider, "endpoint": vars.APIConfig.Knowledge.Endpoint}
+		},
+		merge: true,
+	},
+	"/api/set_weather_api": {
+		key:  func() string { return vars.APIConfig.Weather.Key },
+		dest: func() map[string]string { return map[string]string{"provider": vars.APIConfig.Weather.Provider} },
+	},
 }
 
 // keyGuard runs next with masked replies and unmasked set_* bodies.
 func keyGuard(w http.ResponseWriter, r *http.Request, next http.Handler) {
-	if get, ok := storedKey[r.URL.Path]; ok {
-		if !unmaskBody(w, r, get()) {
-			return
-		}
+	if slot, ok := storedKey[r.URL.Path]; ok && !unmaskBody(w, r, slot) {
+		return
 	}
-	paths, ok := redactPaths[r.URL.Path]
-	if !ok {
+	paths, masked := redactPaths[r.URL.Path]
+	if !masked && !scrubPaths[r.URL.Path] {
 		next.ServeHTTP(w, r)
 		return
 	}
 	b := &bufResp{hdr: w.Header()}
 	next.ServeHTTP(b, r)
-	out, err := maskJSON(b.body.Bytes(), paths)
-	if err != nil {
-		logln("webauth: key redaction failed on", r.URL.Path, "—", err)
-		http.Error(w, "key redaction failed", http.StatusBadGateway)
-		return
+	out := b.body.Bytes()
+	if masked {
+		var err error
+		if out, err = maskJSON(out, paths); err != nil {
+			logln("webauth: key redaction failed on", r.URL.Path, "—", err)
+			http.Error(w, "key redaction failed", http.StatusBadGateway)
+			return
+		}
+	}
+	for _, k := range []string{vars.APIConfig.Knowledge.Key, vars.APIConfig.Weather.Key} {
+		if k != "" {
+			out = bytes.ReplaceAll(out, []byte(k), []byte(MaskedKey))
+		}
 	}
 	w.Header().Del("Content-Length")
 	if b.code == 0 {
@@ -56,25 +81,56 @@ func keyGuard(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	w.Write(out)
 }
 
-// unmaskBody swaps a top-level "key": MaskedKey for the stored key. A body that is not a JSON object passes as is.
-func unmaskBody(w http.ResponseWriter, r *http.Request, key string) bool {
+// unmaskBody swaps "key": MaskedKey for the stored key, and refuses a body that would send a kept key to a new
+// provider/endpoint or that upstream's case-insensitive, first-object decoder could read differently.
+func unmaskBody(w http.ResponseWriter, r *http.Request, slot keySlot) bool {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxKeyBody+1))
 	if err != nil || len(body) > maxKeyBody {
 		http.Error(w, "request body too large or unreadable", http.StatusRequestEntityTooLarge)
 		return false
 	}
 	var m map[string]json.RawMessage
-	if json.Unmarshal(body, &m) == nil {
-		var k string
-		if json.Unmarshal(m["key"], &k) == nil && k == MaskedKey {
-			m["key"], _ = json.Marshal(key)
-			body, _ = json.Marshal(m)
+	if json.Unmarshal(body, &m) != nil {
+		http.Error(w, "request body must be one JSON object", http.StatusBadRequest)
+		return false
+	}
+	keys := fieldsNamed(m, "key")
+	if len(keys) > 1 {
+		http.Error(w, "duplicate key field", http.StatusBadRequest)
+		return false
+	}
+	var k string
+	masked := len(keys) == 1 && json.Unmarshal(m[keys[0]], &k) == nil && k == MaskedKey
+	if stored := slot.key(); stored != "" && (masked || (len(keys) == 0 && slot.merge)) {
+		for name, cur := range slot.dest() {
+			for _, f := range fieldsNamed(m, name) {
+				var v string
+				if json.Unmarshal(m[f], &v) != nil || (v != "" && v != cur) {
+					http.Error(w, "re-enter the API key to change "+name, http.StatusBadRequest)
+					return false
+				}
+			}
 		}
+	}
+	if masked {
+		m[keys[0]], _ = json.Marshal(slot.key())
+		body, _ = json.Marshal(m)
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = int64(len(body))
 	r.Header.Del("Content-Length")
 	return true
+}
+
+// fieldsNamed: the members encoding/json would decode into a field tagged name (it matches case-insensitively).
+func fieldsNamed(m map[string]json.RawMessage, name string) []string {
+	var out []string
+	for f := range m {
+		if strings.EqualFold(f, name) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // maskJSON sets every non-empty string at paths to MaskedKey; a reply that is not a JSON object is an error (fail closed).
