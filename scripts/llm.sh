@@ -22,7 +22,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WEB=${WIREPOD_WEB:-http://localhost:8080}
 OLLAMA=${OLLAMA_URL:-http://localhost:11434}
-WORK=$ROOT/robot/work/llm
+WORK=${LLM_WORK:-$ROOT/robot/work/llm}
 KEYS=${LLM_KEYS:-$HOME/.config/my-vector/keys.env}
 GO=/usr/local/go/bin/go
 mkdir -p "$WORK"
@@ -31,10 +31,20 @@ if [[ -f $KEYS ]]; then set -a; . "$KEYS"; set +a; fi
 # shellcheck source=scripts/lib/wirepod-auth.sh
 . "$ROOT/scripts/lib/wirepod-auth.sh" # wp_auth: the web API's bearer header (webui-auth D3)
 HA_URL=${HA_URL:-http://localhost:8123}
+KG_CONFIG=${WIREPOD_API_CONFIG:-$(dirname "$wp_auth_header")/server/apiConfig.json} # the stored key (the web API masks it)
 
 die() { echo "error: $*" >&2; exit 1; }
 need_key() { [[ -n ${!1:-} ]] || die "$1 is not set — add $1=... to $KEYS (chmod 600)"; }
 get_kg() { wp_auth_require; curl -fsS -m 5 "${wp_auth[@]}" "$WEB/api/get_kg_api" || die "wire-pod web API not answering at $WEB — run: make start"; }
+# get_kg with the real key: the web API answers "********" (webui-auth DK), so read it from wire-pod's apiConfig.json.
+get_kg_key() {
+  get_kg | CFG=$KG_CONFIG python3 -I -c 'import json,os,sys
+d=json.load(sys.stdin)
+if d.get("key")=="********":
+    try: d["key"]=json.load(open(os.environ["CFG"]))["knowledge"]["key"]
+    except (OSError,KeyError,ValueError) as e: sys.exit("error: key masked and %s unreadable: %s" % (os.environ["CFG"],e))
+json.dump(d,sys.stdout)'
+}
 set_kg() { wp_auth_require; curl -fsS -m 5 "${wp_auth[@]}" -X POST "$WEB/api/set_kg_api" -H 'Content-Type: application/json' -d @- >/dev/null; }
 
 show() {
@@ -100,7 +110,7 @@ print(json.dumps({"enable":True,"provider":e["P"],"endpoint":e["E"],"model":e["M
 # Key goes through the environment, never argv.
 ping() {
   local q=${1:-Why is the sky blue? Answer in one sentence.}
-  get_kg | Q=$q python3 -I -c 'import json,os,sys,time,urllib.parse,urllib.request
+  get_kg_key | Q=$q python3 -I -c 'import json,os,sys,time,urllib.parse,urllib.request
 c=json.load(sys.stdin)
 if not c.get("enable"): sys.exit("LLM is off — run: scripts/llm.sh use PRESET")
 base={"openai":"https://api.openai.com/v1","together":"https://api.together.xyz/v1"}.get(c["provider"],c.get("endpoint","")).rstrip("/")
@@ -223,7 +233,7 @@ case ${1:-} in show | backup | restore | off | use | ping) wp_auth_require ;; es
 case ${1:-} in
   show) show ;;
   backup) f=$WORK/kg-$(date +%Y%m%d-%H%M%S).json
-          (umask 077; get_kg >"$f.tmp") || { rm -f "$f.tmp"; exit 1; }; mv "$f.tmp" "$f"; echo "saved $f" ;;
+          (umask 077; get_kg_key >"$f.tmp") || { rm -f "$f.tmp"; exit 1; }; mv "$f.tmp" "$f"; echo "saved $f" ;;
   restore) [[ -f ${2:-} ]] || die "usage: restore FILE"; set_kg <"$2"; echo restored; show ;;
   off) echo '{"enable":false}' | set_kg; echo "LLM off" ;;
   use) shift; use "$@" ;;

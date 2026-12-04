@@ -1,6 +1,6 @@
 # Web-UI auth on :80 / :8080 (T4)
 
-Status: Stages 1–3 shipped (`ship/20261204-1858-5a2b59b`); Stage 5 rows 0–3 PASS 2026-12-04 (401/401/200, `/ok` 200 laptop + robot, netguard selftest PASS). Next: Stage 4 (DK = B). Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
+Status: Stages 1–3 shipped (`ship/20261204-1858-5a2b59b`); Stage 5 rows 0–3 PASS 2026-12-04 (401/401/200, `/ok` 200 laptop + robot, netguard selftest PASS). Stage 4 (DK = B) committed, not shipped. Next: Stage 5 row 8 review; rows 2 (masked body) and 4/5/7 after the next ship. Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
 T4 part only ("auth on the web API"). Out of scope: TTS :8091, chipper gRPC :443/:8084 (and its private `/ok` mux),
 hotspot/router. The nft guard (`scripts/wire-pod-guard.nft`) stays as the outer layer. Every `[USER]` step is a live run:
 Claude asks first. A step that makes robot sound runs only after `robot/quiet/quiet.sh status` ≠ 3 and the user's yes,

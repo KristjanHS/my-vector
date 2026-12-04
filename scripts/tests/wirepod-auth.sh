@@ -22,6 +22,14 @@ grep -v -- "-H @$t/h" "$t/curl.log" | grep -q . && die "llm.sh curl without the 
 rc=0; out=$(PATH="$t/bin:$PATH" WIREPOD_AUTH_HEADER=$t/missing LLM_KEYS=/nonexistent bash "$dir/scripts/llm.sh" show 2>&1) || rc=$?
 [[ $rc == 2 && $out == SETUP:* ]] || die "llm.sh show without the header file: want exit 2 + SETUP, got $rc: $out"
 
+# llm.sh backup fills the masked key (webui-auth DK) from wire-pod's apiConfig.json
+mkdir -p "$t/bin2" "$t/work"
+printf '#!/bin/sh\necho "{\\"key\\": \\"********\\", \\"model\\": \\"m\\"}"\n' >"$t/bin2/curl"; chmod +x "$t/bin2/curl"
+printf '{"knowledge": {"key": "kg-SECRET"}}\n' >"$t/apiConfig.json"
+out=$(PATH="$t/bin2:$PATH" WIREPOD_AUTH_HEADER=$t/h WIREPOD_API_CONFIG=$t/apiConfig.json LLM_WORK=$t/work LLM_KEYS=/nonexistent \
+  bash "$dir/scripts/llm.sh" backup) || die "llm.sh backup failed: $out"
+grep -q '"key": "kg-SECRET"' "${out#saved }" || die "llm.sh backup kept the masked key: $(cat "${out#saved }")"
+
 # quiet.sh: header sent when present, bare (never exit 2) when missing — the lock-file fallback stays
 : >"$t/curl.log"
 PATH="$t/bin:$PATH" WIREPOD_AUTH_HEADER=$t/h MYVECTOR_QUIET_FILE=$t/q bash "$dir/robot/quiet/quiet.sh" off >/dev/null 2>&1 || true
