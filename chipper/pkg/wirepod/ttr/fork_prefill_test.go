@@ -57,7 +57,7 @@ func TestForkAIReqPrefill(t *testing.T) {
 	lang.UseForTest(t, lang.Estonian)
 	useKnowledge(t, "custom", ollamaEndpoint, "qwen3.5:4b")
 	useBotClock(t, "Europe/Tallinn")
-	sent := usePrefillFakes(t, "Värsked veebitulemused (kuupäev, allikas):\n- ERR 10.11: Nvidia aktsia langes", "", "on Nvidia aktsia langenud.", " Lõpp.")
+	sent := usePrefillFakes(t, "Värsked veebitulemused (allikas, kuupäev):\n- (err.ee, 10.11): Nvidia aktsia langes", "", "on Nvidia aktsia langenud.", " Lõpp.")
 	ask := "otsi uudiseid Nvidia aktsia kohta"
 	req := CreateAIReq(ask, "esn", false, false)
 	n := len(req.Messages)

@@ -11,7 +11,7 @@ import (
 func TestSearchBudget(t *testing.T) {
 	for _, word := range []string{"tulemused ", "õõõõäääüü ", "result ab "} { // et, et with diacritics, en
 		long := strings.Repeat(word, 80) // 800 runes: past every cap
-		// Realistic: a 60-rune title, a 25-rune host, a max-length snippet. The pinned count is the W9 guard:
+		// Realistic: a 60-rune title (not rendered for OllamaEt), a 25-rune host, a max-length snippet. The pinned count is the W9 guard:
 		// Block drops results until Estimate ≤ SearchBudget, so that check alone cannot fail.
 		fit := make([]Result, 6)
 		huge := make([]Result, 6)
