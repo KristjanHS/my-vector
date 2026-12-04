@@ -49,7 +49,9 @@ held until speech ends (no paging). Stage 4 `make ship` is run by Claude after r
 
 ## Stage 4 — ship + verify on the robot
 
+- Blocked until `2026-11-11-webui-auth.md (docs/plans/)` Stage 3.2 lands (HEAD has web auth wired; scripts would get 401).
 - `make ship` (firmware unchanged → server-only smoke). Ask one Estonian question; caption visible and legible from ~40 cm.
+- Captions setting on first; with `commands_enable` off, the caption stays up through an answer > 4 s (speaking anim may retake the face).
 
 ## Stage 5 — [USER] take the photo
 
