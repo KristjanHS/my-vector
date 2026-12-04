@@ -33,7 +33,7 @@ set -uo pipefail
 export LC_ALL=C # byte lengths and [[:print:]] in ASCII
 here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=robot/env.sh
-silent=1 # robot sound lock: makes no robot sound (shut-up-sleep G2)
+silent=1 # robot sound lock: makes no robot sound (shut-up-sleep G2), except reboot: it checks the lock itself below
 . "$here/../env.sh"
 die() { echo "wifi: $*" >&2; exit 1; }
 # Root (a foreground `sudo chipper/start.sh` wire-pod) checks the robot's host key against the repo owner's known_hosts.
@@ -177,9 +177,9 @@ done
     (($# == 1)) || die "usage: wifi.sh reboot"
     # silent=1 skips env.sh's guard for the other actions; a boot is not silent.
     ! quiet_locked || { echo "wifi: the robot sound lock is on (a boot makes sound); reboot Vector after it ends" >&2; exit 5; }
-    # Detached and a second late, so this SSH session ends cleanly before the robot goes down.
+    # Detached and 3 s late, so this SSH session ends cleanly before the robot goes down.
     out=$(remote 0 'busy && { echo busy; exit 0; }
-setsid sh -c "sleep 1; /sbin/reboot" </dev/null >/dev/null 2>&1 &
+setsid sh -c "sleep 3; /sbin/reboot" </dev/null >/dev/null 2>&1 &
 echo started' </dev/null) || exit
     case ${out##*$'\n'} in
       started) echo "ok: Vector is rebooting" ;;

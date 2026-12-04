@@ -32,7 +32,7 @@ rm -f "$t/script"
 out=$(PATH=$t/bin:$PATH ROBOT_ENV=$t/env WIFI_TEST_OUT=$t/script MYVECTOR_QUIET_FILE=$t/none "$here/../wifi.sh" reboot) ||
   die "wifi.sh reboot exit $?"
 [[ $out == "ok: Vector is rebooting" ]] || die "reboot said: $out"
-sh -n "$t/script" && grep -q 'setsid sh -c "sleep 1; /sbin/reboot"' "$t/script" || die "rendered reboot script"
+sh -n "$t/script" && grep -q 'setsid sh -c "sleep 3; /sbin/reboot"' "$t/script" || die "rendered reboot script"
 rm -f "$t/script"; echo "$(($(date +%s) + 600)) - test" >"$t/quiet"; rc=0
 PATH=$t/bin:$PATH ROBOT_ENV=$t/env WIFI_TEST_OUT=$t/script MYVECTOR_QUIET_FILE=$t/quiet "$here/../wifi.sh" reboot >/dev/null 2>&1 || rc=$?
 [[ $rc == 5 && ! -e $t/script ]] || die "sound lock: reboot exit $rc (want 5, no ssh)"

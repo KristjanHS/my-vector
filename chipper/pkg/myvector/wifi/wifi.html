@@ -180,27 +180,30 @@
       const done = msg + ". Vector uses this from its next boot — reboot it once when convenient.";
       status(done + " Updating the list…", "ok");
       status((await load(true)) ? done : done + " (Could not re-read the list: press Refresh.)", "ok");
-      $("status").append(" ", el("button", { type: "button", textContent: "Reboot Vector", onclick: reboot }));
+      offerReboot();
     }
+    const offerReboot = () => $("status").append(" ", el("button", { type: "button", textContent: "Reboot Vector", onclick: reboot }));
 
-    // reboot restarts Vector, then re-reads the list until he answers again (SSH fails while he is down).
+    // reboot restarts Vector, then re-reads the list: he must stop answering (SSH fails while he is down) and then
+    // answer again. A refusal or failure offers the button again.
     async function reboot() {
       if (busy || !confirm("Reboot Vector now? He is offline for about a minute and makes his start-up sounds.")) return;
       setBusy(true);
       status("Rebooting Vector — offline for about a minute…");
       try {
         await call("POST", { action: "reboot" });
-        await new Promise((r) => setTimeout(r, 20000)); // he still answers for a few seconds before going down
-        const end = Date.now() + 160000;
-        let back = false;
-        while (!back && Date.now() < end) {
+        const start = Date.now();
+        let down = false, back = false;
+        while (!back && Date.now() - start < (down ? 180000 : 60000)) {
           await new Promise((r) => setTimeout(r, 5000));
-          back = await load(true);
+          const up = await load(true);
           setBusy(true); // load() re-enabled the buttons
+          if (!up) down = true; else back = down;
         }
         if (back) status("Vector is back. Saved networks count now: Test or Switch moves him to one.", "ok");
-        else status("No answer from Vector yet: press Refresh in a minute.", "err");
-      } catch (e) { status(e.message, "err"); }
+        else if (down) status("No answer from Vector yet: press Refresh in a minute.", "err");
+        else { status("Vector did not go down within a minute: the reboot is not confirmed.", "err"); offerReboot(); }
+      } catch (e) { status(e.message, "err"); offerReboot(); }
       finally { setBusy(false); }
     }
 
