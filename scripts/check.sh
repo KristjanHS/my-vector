@@ -5,6 +5,8 @@
 #   make ship passes its pinned sha so the checked commit is the one it ships.
 # Green writes a pass stamp robot/work/check-pass/<key>, key = content tree + toolchain + clone (stamp_key); --head or a clean working tree skips on a stamped key, CHECK_FULL=1 runs all.
 set -euo pipefail
+# Tests build their own robot/PC facts: drop the live ones a caller exported (make ship sources robot/env.sh, whose settings_load exports them, before it runs this).
+unset PC_LAN_IP PC_TAILNET_IP PHONE_TAILNET_IP ROBOT_IP ROBOT_LAN_IP ROBOT_ESN ROBOT_SERVER ROBOT_KEY ROBOT_TTS_URL ESN SERVER
 repo=$(cd "$(dirname "$0")/.." && pwd)
 main=$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")
 tts_py=$main/robot/work/tts/venv/bin/python stt_py=$main/robot/work/et-stt/venv/bin/python
