@@ -8,8 +8,8 @@
 #        wifi.sh add                stdin: line 1 SSID, line 2 password (WPA/WPA2-PSK) — never argv, never a file on this PC
 #        wifi.sh forget <ssid-hex>
 #        wifi.sh test|switch <ssid-hex>   start a job on the robot and return: join that saved network, check the robot
-#                                   kept its address and reaches wire-pod (https://escapepod.local/ok), then test goes
-#                                   back and switch stays; any failed check goes back. SSH drops while it runs.
+#                                   reaches wire-pod (https://escapepod.local/ok) and, when ROBOT_IP is its wlan0 address,
+#                                   kept that address; then test goes back and switch stays; any failed check goes back.
 #                                   Firmware 0013 keeps vic-switchboard's own reconnect out while $j says "running:"
 #                                   (path and prefix are shared with wifiWatcher.cpp; each step rewrites $j).
 #        wifi.sh status             the job's line: none | running: … | ok: … | failed: …
@@ -107,13 +107,15 @@ grep -q "^Passphrase=" $d/settings 2>/dev/null && echo done || echo "move into $
   test | switch)
     (($# == 2)) && [[ $2 =~ ^([0-9a-f]{2}){1,32}$ ]] || die "usage: wifi.sh $1 <ssid-hex>"
     # The job runs detached (setsid, own fds) so it outlives this SSH session, which the network change cuts.
+    via=$ip; [[ $via =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || via= # not IPv4: keep the address check
     out=$(remote "$2" 'busy && { echo busy; exit 0; }
 old=$(connected | head -n 1)
 [ "$old" = "$id" ] && { echo connected; exit 0; }
 grep -qs "^Passphrase=" $d/settings || { echo "not saved on the robot"; exit 0; }
 [ -n "$old" ] || { echo "the robot is not online on any network"; exit 0; }
-mode='"$1"' ip0=$(ip -4 -o addr show wlan0 | awk "{ split(\$4, a, \"/\"); print a[1]; exit }")
-export id old mode ip0 j
+mode='"$1"' via='"$via"' ip0=$(ip -4 -o addr show wlan0 | awk "{ split(\$4, a, \"/\"); print a[1]; exit }")
+keep=1; [ -n "$via" ] && [ "$via" != "$ip0" ] && keep=0 # SSH over the tailnet: a new wlan0 address is fine
+export id old mode ip0 keep j
 rm -f $j.pid; echo "running: $mode starting" >$j
 setsid sh -c '\''
 echo $$ >$j.pid
@@ -127,7 +129,7 @@ to=$(name "$id") from=$(name "$old") why=
 echo "running: $mode: joining $to" >$j
 timeout 30 connmanctl connect "$id" >/dev/null 2>&1
 if ! up "$id"; then why="did not connect (wrong password, out of range, or saved since Vector last booted: reboot it first)"
-elif ! same; then why="got address ${a:-none}, not $ip0: wire-pod would lose Vector"
+elif [ "$keep" = 1 ] && ! same; then why="got address ${a:-none}, not $ip0: wire-pod would lose Vector"
 elif ! reach; then why="connected, but cannot reach wire-pod (curl https://escapepod.local/ok: exit $rc, HTTP $c)"
 fi
 sig=$(iw dev wlan0 link 2>/dev/null | awk "\$1 == \"signal:\" { print \$2 }")
@@ -137,8 +139,8 @@ if [ -n "$why" ] || [ "$mode" = test ]; then
   up "$old" && back="Vector is back on $from" || back="Vector could not get back to $from: it picks a saved network itself, else BLE setup"
 fi
 if [ -n "$why" ]; then echo "$id $(date +%s)" >>$j.fail; echo "failed: $to $why. $back." >$j
-elif [ "$mode" = test ]; then echo "ok: $to works (signal $sig dBm, same address $ip0). $back." >$j
-else echo "ok: Vector is on $to now (signal $sig dBm, same address $ip0)." >$j
+elif [ "$mode" = test ]; then echo "ok: $to works (signal $sig dBm, address $(addr)). $back." >$j
+else echo "ok: Vector is on $to now (signal $sig dBm, address $(addr))." >$j
 fi
 '\'' </dev/null >/dev/null 2>&1 &
 echo $! >$j.pid
