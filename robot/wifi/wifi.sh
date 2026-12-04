@@ -9,7 +9,8 @@
 #        wifi.sh forget <ssid-hex>
 #        wifi.sh test|switch <ssid-hex>   start a job on the robot and return: join that saved network, check the robot
 #                                   reaches wire-pod (https://escapepod.local/ok) and, when ROBOT_IP is its wlan0 address,
-#                                   kept that address; then test goes back and switch stays; any failed check goes back.
+#                                   kept that address (also when ROBOT_IP is not IPv4, and always for roam: it never leaves
+#                                   the LAN unattended); then test goes back and switch stays; any failed check goes back.
 #                                   Firmware 0013 keeps vic-switchboard's own reconnect out while $j says "running:"
 #                                   (path and prefix are shared with wifiWatcher.cpp; each step rewrites $j).
 #        wifi.sh status             the job's line: none | running: … | ok: … | failed: …
@@ -108,6 +109,7 @@ grep -q "^Passphrase=" $d/settings 2>/dev/null && echo done || echo "move into $
     (($# == 2)) && [[ $2 =~ ^([0-9a-f]{2}){1,32}$ ]] || die "usage: wifi.sh $1 <ssid-hex>"
     # The job runs detached (setsid, own fds) so it outlives this SSH session, which the network change cuts.
     via=$ip; [[ $via =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || via= # not IPv4: keep the address check
+    [[ ${WIFI_ROAM:-} == 1 ]] && via= # roam keeps the address: off the LAN there is no LAN ssh or netguard/tailscale apply
     out=$(remote "$2" 'busy && { echo busy; exit 0; }
 old=$(connected | head -n 1)
 [ "$old" = "$id" ] && { echo connected; exit 0; }
@@ -132,15 +134,15 @@ if ! up "$id"; then why="did not connect (wrong password, out of range, or saved
 elif [ "$keep" = 1 ] && ! same; then why="got address ${a:-none}, not $ip0: wire-pod would lose Vector"
 elif ! reach; then why="connected, but cannot reach wire-pod (curl https://escapepod.local/ok: exit $rc, HTTP $c)"
 fi
-sig=$(iw dev wlan0 link 2>/dev/null | awk "\$1 == \"signal:\" { print \$2 }")
+a=$(addr) sig=$(iw dev wlan0 link 2>/dev/null | awk "\$1 == \"signal:\" { print \$2 }")
 if [ -n "$why" ] || [ "$mode" = test ]; then
   echo "running: $mode: going back to $from" >$j
   timeout 30 connmanctl connect "$old" >/dev/null 2>&1
   up "$old" && back="Vector is back on $from" || back="Vector could not get back to $from: it picks a saved network itself, else BLE setup"
 fi
 if [ -n "$why" ]; then echo "$id $(date +%s)" >>$j.fail; echo "failed: $to $why. $back." >$j
-elif [ "$mode" = test ]; then echo "ok: $to works (signal $sig dBm, address $(addr)). $back." >$j
-else echo "ok: Vector is on $to now (signal $sig dBm, address $(addr))." >$j
+elif [ "$mode" = test ]; then echo "ok: $to works (signal $sig dBm, address ${a:-none}). $back." >$j
+else echo "ok: Vector is on $to now (signal $sig dBm, address ${a:-none})." >$j
 fi
 '\'' </dev/null >/dev/null 2>&1 &
 echo $! >$j.pid
@@ -167,7 +169,7 @@ done
 [ -n "$best" ] && [ -n "$cur" ] && [ "$bd" -ge $((cur + 8)) ] && echo "roam $best $cur $bd"; exit 0' </dev/null) || exit
     [[ ${out##*$'\n'} =~ ^roam\ wifi_[0-9a-f]+_([0-9a-f]+)_managed_psk\ (-?[0-9]+)\ (-?[0-9]+)$ ]] || exit 0
     echo "ok: roam: a saved network is stronger (${BASH_REMATCH[3]} vs ${BASH_REMATCH[2]} dBm)"
-    exec "$0" switch "${BASH_REMATCH[1]}"
+    exec env WIFI_ROAM=1 "$0" switch "${BASH_REMATCH[1]}"
     ;;
   status)
     (($# == 1)) || die "usage: wifi.sh status"
