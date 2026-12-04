@@ -11,9 +11,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/caption"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/lang"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/quiet"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/voice"
@@ -27,6 +29,7 @@ const (
 func init() {
 	http.HandleFunc("/api-sdk/fork_robot_state", forkRobotState)
 	http.HandleFunc("/api-sdk/fork_face", forkFace)
+	http.HandleFunc("/api-sdk/fork_caption", forkCaption)
 	http.HandleFunc("/api-sdk/fork_say", forkSay)
 }
 
@@ -103,6 +106,48 @@ func forkFace(w http.ResponseWriter, r *http.Request) {
 	_, err := robot.Vector.Conn.DisplayFaceImageRGB(ctx, &vectorpb.DisplayFaceImageRGBRequest{
 		FaceData:         face,
 		DurationMs:       2000,
+		InterruptRunning: true,
+	})
+	if err != nil {
+		fmt.Fprint(w, "error: "+err.Error())
+		return
+	}
+	fmt.Fprint(w, "ok")
+}
+
+const captionMsDefault, captionMsMax = 6000, 30000
+
+// captionArgs reads ?heard= (optional), ?text= (the answer, required) and ?ms= (default captionMsDefault, 1..captionMsMax).
+func captionArgs(r *http.Request) (heard, text string, ms int, err error) {
+	heard, text, ms = r.FormValue("heard"), r.FormValue("text"), captionMsDefault
+	if text == "" || len([]rune(heard+text)) >= 600 {
+		return "", "", 0, fmt.Errorf("text must be 1-599 characters")
+	}
+	if v := r.FormValue("ms"); v != "" {
+		if ms, err = strconv.Atoi(v); err != nil || ms < 1 || ms > captionMsMax {
+			return "", "", 0, fmt.Errorf("ms: 1 to %d", captionMsMax)
+		}
+	}
+	return heard, text, ms, nil
+}
+
+// forkCaption shows ?heard= over ?text= on the face for ?ms=; writes "ok", or 400 / "error: …".
+func forkCaption(w http.ResponseWriter, r *http.Request) {
+	heard, text, ms, err := captionArgs(r)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprint(w, "error: "+err.Error())
+		return
+	}
+	robot, ok := forkRobot(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(robot.Ctx, 10*time.Second)
+	defer cancel()
+	_, err = robot.Vector.Conn.DisplayFaceImageRGB(ctx, &vectorpb.DisplayFaceImageRGBRequest{
+		FaceData:         caption.Frame(heard, text),
+		DurationMs:       uint32(ms),
 		InterruptRunning: true,
 	})
 	if err != nil {

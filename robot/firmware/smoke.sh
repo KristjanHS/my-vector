@@ -33,6 +33,7 @@ ok() { echo "ok: $* (+$SECONDS s)"; }
 step_n=0
 step() { echo "== [$((++step_n))/$steps] $*  (+${SECONDS} s)"; } # progress header before each stage
 on_exit=() # cleanup commands, run in order by the EXIT trap
+# shellcheck disable=SC2154 # c is the trap string's own loop variable
 trap 'for c in "${on_exit[@]}"; do eval "$c" || true; done' EXIT
 
 ssh_() { ssh "${ssh_opts[@]}" -o ServerAliveInterval=3 -o ServerAliveCountMax=2 "root@$ip" "$@"; }
@@ -222,6 +223,10 @@ fi
 step "A2 face + speech"
 r=$(sdk fork_face); [[ $r == ok ]] || die "A2: fork_face: ${r:0:200}"
 ok "A2 face shown"
+# Caption frame (myvector/caption): Estonian diacritics, 3 s
+r=$(sdk fork_caption 'heard=Mis+ilm+t%C3%A4na+on%3F&text=T%C3%A4na+on+%C3%B5ues+s%C3%BCgis%2C+%C5%A1okolaad+ja+%C5%BEirafid.&ms=3000')
+[[ $r == ok ]] || die "A2: fork_caption: ${r:0:200}"
+ok "A2 caption shown"
 # The phrase in wire-pod's current language (fork_say speaks that language's T1); English if the voice API is unreadable.
 # By ear: exclamation, colon/comma pauses, numbers, question rise, several streamed sentences. English counts "one, two, three";
 # Estonian has õ/ä/ö/ü and tts/et_text.py's time ("seitse kolmkümmend kolm") and day-ordinal ("kuues november") readings of the current time and date.

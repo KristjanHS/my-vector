@@ -44,7 +44,7 @@ fi
 if ((${#smoke[@]} >= 3)); then
   # S5 allowlist (comment lines skipped). smoke.sh: each `sdk <name>` and api-sdk/<name> names a listed endpoint
   # literally; sdk()'s own api-sdk/$1 is the one non-literal; cloud_intent only in intent(), whose calls pass my_vector_log_*.
-  sdk_ok='conn_test|get_battery|assume_behavior_control|release_behavior_control|move_head|fork_robot_state|fork_face|fork_say'
+  sdk_ok='conn_test|get_battery|assume_behavior_control|release_behavior_control|move_head|fork_robot_state|fork_face|fork_caption|fork_say'
   tok='([^[:space:]);|&<>'\''`]*)' # one shell word, up to the next separator
   url_re='api-sdk(/[^?"'\''[:space:]]*)?(.*)'
   n=0
