@@ -1,6 +1,6 @@
 # Web-UI auth on :80 / :8080 (T4)
 
-Status: Stages 1–3.2 committed; next Stage 3.3 (`make ship`, D15), then Stage 4 (DK). Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
+Status: Stages 1–3.2 committed; Stage 3.3 `make ship` (D15) refused 2026-12-04 at its pod-trust interlock — wire-pod down (`robot/work/server-sha` pins a commit no longer in the repo); re-pin owed (USER), then ship, then Stage 4 (DK). Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
 T4 part only ("auth on the web API"). Out of scope: TTS :8091, chipper gRPC :443/:8084 (and its private `/ok` mux),
 hotspot/router. The nft guard (`scripts/wire-pod-guard.nft`) stays as the outer layer. Every `[USER]` step is a live run:
 Claude asks first. A step that makes robot sound runs only after `robot/quiet/quiet.sh status` ≠ 3 and the user's yes,
