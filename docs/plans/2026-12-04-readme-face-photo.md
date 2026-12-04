@@ -25,14 +25,15 @@ the credit line is gone, and the screen content came from a shipped code path �
 | B. Memory card | "Mäletan: …" — one recalled fact | long-term memory |
 | C. Both | caption normally; memory card when an answer used a recalled fact | all three |
 
-Default if unruled: A, captions behind a setting (default off), so stock behaviour is unchanged.
+Ruled 2026-12-04: **A**, captions behind a setting (default off). Long answers: one still frame, answer cut with `…`,
+held until speech ends (no paging). Stage 4 `make ship` is run by Claude after review; a 401 from web auth stops it there.
 
 ## Stage 1 — text → 184×96 RGB565 frame (pure function)
 
-- New `chipper/pkg/wirepod/sdkapp/fork_caption.go`: `forkCaptionFrame(lines []string) []uint16` — word wrap, 2–4 lines,
+- New package `chipper/pkg/myvector/caption` (sdkapp and ttr both use it): `Frame(heard, answer string) []byte` (big-endian RGB565, as `forkFace`) — word wrap, 1 heard + 3 answer lines,
   white on black, font from `golang.org/x/image/font/gofont` (BSD; `x/image v0.10.0` is already an indirect dep in `chipper/go.mod`; covers õ ä ö ü š ž — **verify**, `basicfont` does not cover š ž).
-- Test `fork_caption_test.go`: len == 17664; a glyph-bearing row is non-zero for each of `õäöüšž`; over-long text truncates with `…`.
-- Falsifier: `cd chipper && go test ./pkg/wirepod/sdkapp -run Caption`.
+- Test `caption_test.go`: len == 2·17664; each of `õäöüšž` draws pixels; over-long text truncates with `…`.
+- Falsifier: `cd chipper && go test ./pkg/myvector/caption`.
 
 ## Stage 2 — endpoint `GET /api-sdk/fork_caption?serial=&text=&ms=`
 
@@ -41,8 +42,9 @@ Default if unruled: A, captions behind a setting (default off), so stock behavio
 
 ## Stage 3 — captions on real answers (option A path)
 
-- After `forkAIReq` returns and before/with `forkSayText`, push `[heard, answer-prefix]` for the speech duration when the setting is on.
-- Setting lives with the other fork settings (grep `ForkLanguage` for the pattern); default off; web UI toggle only if trivial.
+- `forkBegin` records the heard text per ESN; `forkSayText` takes the turn's first sentence as the answer and re-sends the frame
+  (2.5 s duration, every 2 s) while `voice.Speak` runs — `caption.Hold`.
+- Setting: `voice.Settings.Captions` (`"captions"` in myvectorConfig.json), checkbox in the voice settings page; default off.
 - Test: setting off → no `DisplayFaceImageRGB` call (fake client); on → one call with the caption frame.
 
 ## Stage 4 — ship + verify on the robot
