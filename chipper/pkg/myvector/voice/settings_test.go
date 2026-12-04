@@ -29,7 +29,7 @@ import (
 
 // en is English T1, T2 and slow with the Estonian pair at its defaults.
 func en(t1, t2 string, slow float64) Settings {
-	return Settings{t1, t2, DefaultETVoice, DefaultETVoice, slow}
+	return Settings{T1: t1, T2: t2, T1ET: DefaultETVoice, T2ET: DefaultETVoice, Slow: slow}
 }
 
 // tempSettings isolates the voice settings and the language (en-US) and stubs PushT2 and ReloadIntents.
@@ -79,11 +79,11 @@ func TestSettingsValidate(t *testing.T) {
 		{en("cori", "bella", 1), false},
 		{en("mari", "cori", 1), false}, // Estonian-only
 		{en("cori", "mari", 1), false},
-		{Settings{"cori", "cori", "af_bella", "mari", 1}, false}, // the et pair takes Estonian voices only
-		{Settings{"cori", "cori", "albert", "kalev", 1}, true},
+		{Settings{"cori", "cori", "af_bella", "mari", 1, false}, false}, // the et pair takes Estonian voices only
+		{Settings{"cori", "cori", "albert", "kalev", 1, false}, true},
 		{en("kalev", "cori", 1), false},
-		{Settings{"cori", "cori", "mari", Stock, 1}, false},
-		{Settings{"cori", "cori", "", "mari", 1}, false},
+		{Settings{"cori", "cori", "mari", Stock, 1, false}, false},
+		{Settings{"cori", "cori", "", "mari", 1, false}, false},
 		{en("cori", "cori", 0.49), false},
 		{en("cori", "cori", 2.01), false},
 		{en("cori", "cori", math.NaN()), false},
@@ -96,7 +96,7 @@ func TestSettingsValidate(t *testing.T) {
 
 func TestSettingsCurrentDefaults(t *testing.T) {
 	path := tempSettings(t)
-	if got := Current(); got != (Settings{"af_bella", "af_bella", "mari", "mari", 1.2}) {
+	if got := Current(); got != (Settings{"af_bella", "af_bella", "mari", "mari", 1.2, false}) {
 		t.Fatalf("missing file: %+v", got)
 	}
 	for _, bad := range []string{`{`, `{"t1":"bella","slow":1}`, `{"t1":"cori","slow":9}`, `{"t1":"cori","t2":"bella","slow":1}`} {
@@ -113,8 +113,8 @@ func TestSettingsCurrentDefaults(t *testing.T) {
 
 func TestSettingsSaveRoundTrip(t *testing.T) {
 	tempSettings(t)
-	want := Settings{Stock, "af_bella", "mari", "mari", 1.5}
-	if err := Save(Settings{"cori", "cori", "mari", "mari", 1}); err != nil {
+	want := Settings{Stock, "af_bella", "mari", "mari", 1.5, false}
+	if err := Save(Settings{"cori", "cori", "mari", "mari", 1, false}); err != nil {
 		t.Fatal(err)
 	}
 	if err := Save(want); err != nil { // overwrites every key
@@ -163,6 +163,22 @@ func serve(method, ctype, body string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	SettingsHandler(w, r)
 	return w
+}
+
+func TestSettingsCaptionsRoundTrip(t *testing.T) {
+	tempSettings(t)
+	stubPush(t, nil)
+	if Current().Captions {
+		t.Fatal("captions default on, want off")
+	}
+	w := serve(http.MethodPost, "application/json", `{"lang":"en-US","t1":"cori","t2":"cori","t1_et":"mari","t2_et":"mari","slow":1,"captions":true}`)
+	if w.Code != 200 || !Current().Captions {
+		t.Fatalf("POST captions:true: %d %s, saved %+v", w.Code, w.Body, Current())
+	}
+	var got settingsReply
+	if err := json.Unmarshal(serve(http.MethodGet, "", "").Body.Bytes(), &got); err != nil || !got.Captions {
+		t.Fatalf("GET after save: captions=%v err=%v", got.Captions, err)
+	}
 }
 
 func TestSettingsHandler(t *testing.T) {
@@ -289,8 +305,8 @@ func TestSettingsLangSwitchConcurrent(t *testing.T) {
 }
 
 func TestSettingsFor(t *testing.T) {
-	s := Settings{"cori", Stock, "mari", "mari", 1.3}
-	if got := s.For(lang.Estonian); got != (Settings{"mari", "mari", "mari", "mari", 1.3}) {
+	s := Settings{"cori", Stock, "mari", "mari", 1.3, false}
+	if got := s.For(lang.Estonian); got != (Settings{"mari", "mari", "mari", "mari", 1.3, false}) {
 		t.Errorf("For(et-EE) = %+v", got)
 	}
 	if got := s.For(lang.English); got != s {
@@ -324,7 +340,7 @@ func fakeScript(t *testing.T, body string) {
 func TestPushT2Args(t *testing.T) {
 	args := filepath.Join(t.TempDir(), "args")
 	fakeScript(t, `echo "$@" >`+args)
-	s := Settings{"cori", "af_bella", "mari", "mari", 1.25}
+	s := Settings{"cori", "af_bella", "mari", "mari", 1.25, false}
 	for l, want := range map[string]string{lang.English: "af_bella 1.25 en-US\n", lang.Estonian: "mari 1.25 et-EE\n"} {
 		if err := pushT2(context.Background(), s, l); err != nil {
 			t.Fatal(err)

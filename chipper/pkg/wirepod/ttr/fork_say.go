@@ -11,9 +11,12 @@ import (
 )
 
 // forkSayText speaks an LLM answer in the current language's saved T1 voice (DoSayText's hook, plan B3); an interrupt cuts it.
+// With the captions setting on, the turn caption shows while it speaks (forkCaptionHold).
 func forkSayText(input string, robot *vector.Vector) error {
-	from := time.Now()
-	used, err := voice.Speak(forkSpeakCtx(robot), robot, input, voice.Current().For(lang.Current()))
+	from, s, ctx := time.Now(), voice.Current(), forkSpeakCtx(robot)
+	stop := forkCaptionHold(ctx, robot.Conn, robot.Cfg.SerialNo, input, s.Captions)
+	used, err := voice.Speak(ctx, robot, input, s.For(lang.Current()))
+	stop()
 	forkListening.Spoken(robot.Cfg.SerialNo, from, time.Now())
 	if err != nil {
 		logger.Println("myvector voice " + used + ": " + err.Error())

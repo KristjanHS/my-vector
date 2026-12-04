@@ -161,6 +161,9 @@
             <div class="range"><input type="range" id="slow" step="0.05" /><output id="slowOut" for="slow"></output></div>
           </div>
           <div class="field">
+            <label><input type="checkbox" id="captions" /> Captions on Vector's face <span class="hint">(question + start of each spoken answer)</span></label>
+          </div>
+          <div class="field">
             <label for="sample">Sample text</label>
             <div class="inline wrap-sm">
               <textarea id="sample" rows="2" maxlength="599">Hi, I'm Vector. It's a lovely day, and I'm happy to help. What would you like to know?</textarea>
@@ -350,6 +353,7 @@
       syncSample();
       Object.assign($("slow"), { min: s.slowMin, max: s.slowMax, value: s.slow });
       $("slowOut").textContent = s.slow.toFixed(2) + "×";
+      $("captions").checked = s.captions;
       $("ollama_url").value = s.ollamaUrl;
       Object.assign($("claude_key"), { value: "", placeholder: s.claudeKey || "not set" });
       $("connHint").textContent = (s.claudeKey ? "Claude key set" : "no Claude key") + " · Ollama " + s.ollamaUrl.replace(/^https?:\/\//, "");
@@ -373,7 +377,7 @@
     const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     function post(extra) {
       return json({ lang: pick("lang"), t1: $("t1").value, t2: $("t2").value, t1_et: $("t1_et").value, t2_et: $("t2_et").value,
-        slow: Number($("slow").value), ...extra });
+        slow: Number($("slow").value), captions: $("captions").checked, ...extra });
     }
     async function loadModels(refresh) {
       const keep = cur && Object.fromEntries(cur.langs.map((l) => [l, choice(l)])), keepMemory = memoryChoice();

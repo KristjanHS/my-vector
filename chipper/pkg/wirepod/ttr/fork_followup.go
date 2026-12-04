@@ -56,6 +56,7 @@ func forkAfterReply(turn forkTurn, esn string, isKG bool, ask, reply string) {
 // knowledge request takes no forkBControl, so each skip cuts streamingKG's placeholder or the robot speaks it ("bla bla bla").
 func forkBegin(req interface{}, esn string, isKG bool, text string) (turn forkTurn, skip bool) {
 	turn = make(forkTurn, 1)
+	forkCaptionBegin(esn, text)
 	defer func() { // a skipped request ends a photo-armed listen too (F6)
 		if skip {
 			forkPhotos.TakeListen(esn)

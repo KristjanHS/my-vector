@@ -51,13 +51,15 @@ var voices = map[string][]string{
 // VoicesFor is language l's T1 and T2 choices; nil for an unsupported l.
 func VoicesFor(l string) []string { return voices[l] }
 
-// Settings is each language's T1 (LLM-answer) and T2 (robot's built-in lines) voice and their one slow factor (R16, E30; 1 = normal speed).
+// Settings is each language's T1 (LLM-answer) and T2 (robot's built-in lines) voice and their one slow factor (R16, E30; 1 = normal speed);
+// Captions shows the heard question and the answer's start on the face while an LLM answer speaks (myvector/caption).
 type Settings struct {
-	T1   string  `json:"t1"`
-	T2   string  `json:"t2"`
-	T1ET string  `json:"t1_et"`
-	T2ET string  `json:"t2_et"`
-	Slow float64 `json:"slow"`
+	T1       string  `json:"t1"`
+	T2       string  `json:"t2"`
+	T1ET     string  `json:"t1_et"`
+	T2ET     string  `json:"t2_et"`
+	Slow     float64 `json:"slow"`
+	Captions bool    `json:"captions"`
 }
 
 func Defaults() Settings {
@@ -122,7 +124,7 @@ func Save(s Settings) error {
 	if err := s.Validate(); err != nil {
 		return err
 	}
-	return conf.Update(SettingsPath(), map[string]any{"t1": s.T1, "t2": s.T2, "t1_et": s.T1ET, "t2_et": s.T2ET, "slow": s.Slow})
+	return conf.Update(SettingsPath(), map[string]any{"t1": s.T1, "t2": s.T2, "t1_et": s.T1ET, "t2_et": s.T2ET, "slow": s.Slow, "captions": s.Captions})
 }
 
 // PushTimeout bounds one voice-push.sh run (its SSH ConnectTimeout is 8 s).
