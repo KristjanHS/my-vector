@@ -91,7 +91,9 @@ func LangLine(brain, l string) string {
 	case l != lang.Estonian:
 		return ""
 	case brain == OllamaEt:
-		return "Vasta eesti keeles. Ära tõlgi nimesid, kaubamärke ega pealkirju." // "as written" could read as "don't inflect"
+		// "as written" could read as "don't inflect"; no "pealkirju" (titles): the model read English news headlines
+		// as titles and spoke them untranslated.
+		return "Vasta eesti keeles. Ära tõlgi nimesid ega kaubamärke."
 	}
 	return "Answer in Estonian. Keep names, brands and titles as written."
 }
@@ -112,7 +114,8 @@ func SpeechBlock(brain string) string {
 func SearchWrap(brain string) string {
 	switch brain {
 	case OllamaEt:
-		return "Värsked veebitulemused (kuupäev, allikas): vasta nende põhjal 2–3 lausega, nimeta allikas ja kuupäev. " +
+		return "Värsked veebitulemused (allikas, kuupäev), sageli inglise keeles: vasta nende põhjal 2–3 lausega, " +
+			"jutusta sisu oma sõnadega eesti keeles, nimeta allikas ja kuupäev. Ära loe ette ühtegi ingliskeelset lauset. " +
 			"Kui need ei vasta küsimusele, ütle, et ei leidnud sobivat vastust. Ära ütle, et sa ei saa otsida."
 	case Ollama:
 		return "Fresh web results (date, source): answer from them in 2–3 sentences, naming the source and date. " +

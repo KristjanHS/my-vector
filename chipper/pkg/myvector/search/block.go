@@ -72,11 +72,20 @@ func render(brain string, rs []Result, runes int) string {
 		} else {
 			src += r.Date
 		}
-		fmt.Fprintf(&b, "\n- %s", clip(r.Title, titleRunes))
+		snippet := r.Snippet
+		if brain == prompt.OllamaEt {
+			// No title line: the et model spoke English headlines verbatim. The title stands in for an empty snippet.
+			if strings.TrimSpace(snippet) == "" {
+				snippet = r.Title
+			}
+			b.WriteString("\n-")
+		} else {
+			fmt.Fprintf(&b, "\n- %s", clip(r.Title, titleRunes))
+		}
 		if src != "" {
 			fmt.Fprintf(&b, " (%s)", clip(src, titleRunes))
 		}
-		fmt.Fprintf(&b, ": %s", clip(r.Snippet, runes))
+		fmt.Fprintf(&b, ": %s", clip(snippet, runes))
 	}
 	return b.String()
 }

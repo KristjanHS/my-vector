@@ -52,7 +52,7 @@ func TestBlockWrap(t *testing.T) {
 	pinClock(t)
 	r := []Result{{Title: "Börs", URL: "https://www.err.ee/x", Snippet: "Aktsiad tõusid.", Date: "2026-11-10"}}
 	for brain, want := range map[string][]string{
-		prompt.OllamaEt: {"Värsked veebitulemused", "nimeta allikas ja kuupäev", "Ära ütle, et sa ei saa otsida", "(err.ee, 10.11)"},
+		prompt.OllamaEt: {"Värsked veebitulemused", "nimeta allikas ja kuupäev", "Ära ütle, et sa ei saa otsida", "\n- (err.ee, 10.11): Aktsiad tõusid."},
 		prompt.Ollama:   {"Fresh web results", "naming the source and date", "Never say you can't search", "(err.ee, Nov 10)"},
 		prompt.Claude:   {"Live web results for the user's question:\n- Börs (err.ee, 2026-11-10)"},
 	} {
@@ -62,6 +62,11 @@ func TestBlockWrap(t *testing.T) {
 				t.Errorf("%s: Block = %q, lacks %q", brain, b, w)
 			}
 		}
+	}
+	// The et model spoke English headlines verbatim: its block carries no title, unless the snippet is empty.
+	en := []Result{{Title: "Buffett indicator is flashing", URL: "https://cnbc.com/x", Snippet: "Stocks look pricey.", Date: "2026-11-10"}, {Title: "Only a title", URL: "https://a.com/y"}}
+	if b := Block(prompt.OllamaEt, en); strings.Contains(b, "Buffett") || !strings.Contains(b, "- (a.com): Only a title") {
+		t.Errorf("OllamaEt: Block = %q, want no title, title for an empty snippet", b)
 	}
 }
 
