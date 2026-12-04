@@ -1,6 +1,6 @@
 # Web-UI auth on :80 / :8080 (T4)
 
-Status: Stages 1–3 shipped (`ship/20261204-1858-5a2b59b`); Stage 5 rows 0–3 PASS 2026-12-04 (401/401/200, `/ok` 200 laptop + robot, netguard selftest PASS). Next: Stage 4 — `[USER DECISION] DK` owed. Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
+Status: Stages 1–3 shipped (`ship/20261204-1858-5a2b59b`); Stage 5 rows 0–3 PASS 2026-12-04 (401/401/200, `/ok` 200 laptop + robot, netguard selftest PASS). Next: Stage 4 (DK = B). Executes item 4 of `2026-11-07-public-wifi-security.md (docs/plans/)` §Recommended plan,
 T4 part only ("auth on the web API"). Out of scope: TTS :8091, chipper gRPC :443/:8084 (and its private `/ok` mux),
 hotspot/router. The nft guard (`scripts/wire-pod-guard.nft`) stays as the outer layer. Every `[USER]` step is a live run:
 Claude asks first. A step that makes robot sound runs only after `robot/quiet/quiet.sh status` ≠ 3 and the user's yes,
@@ -32,15 +32,7 @@ files) would grow the upstream diff and miss any route an upstream merge adds.
 | D13 | :80 gets the same handler as :8080 (one policy); narrowing :80 to `/ok` only is not done. | D1 |
 | D14 | Own password: `go run ./pkg/myvector/webauth/cmd/passwd` (reads stdin, rewrites the hash in `WebAuthPath`, deletes `WebPasswordPath`); `make webauth-passwd` wraps it. | `webauth/cmd/passwd/`; `Makefile` |
 | D15 | (2026-12-04) Claude runs `make ship` + Stage 5 rows 0–3 right after 3.2 (re-pins the down wire-pod.service); rows 4, 5, 7 stay `[USER]`. 3.2 also covers `robot/vision-bench/grab.sh` (`$server/api-sdk/fork_capture`, added after this plan). Helper: `wp_auth` = `()` when the file is missing, `wp_auth_require` = the SETUP exit 2, so silent robot scripts sourcing `env.sh` never need the token. | Stage 3 |
-| DK | Key readback after login → see `[USER DECISION] DK`; default B. | Stage 4 |
-
-### [USER DECISION] DK — can a logged-in browser still read the stored API keys?
-
-- **A — readable after login.** `/api/get_config`, `/api/get_kg_api`, `/api/get_weather_api` keep returning keys to an
-  authenticated caller. Settings page unchanged; a stolen session or token = the LLM key. Stage 4 dropped.
-- **B — write-only (recommended).** The wrapper rewrites those responses' non-empty key fields to `MaskedKey`; a
-  `set_*` POST carrying `MaskedKey` gets the current key substituted before upstream sees it. Settings page shows
-  `MaskedKey`, saving unchanged keeps the key; reading a key back needs `secrets/server/apiConfig.json`.
+| DK | (2026-12-04, ruled B) Write-only keys for every caller, bearer included: the three readers return `MaskedKey`; a `set_*` body carrying it keeps the stored key. Local readers needing the key read `apiConfig.json` (4.2). | Stage 4 |
 
 ## Constants (source = `webauth` consts / `vars/fork_paths.go`)
 
@@ -90,13 +82,14 @@ Focus: `scripts/lib/wirepod-auth.sh` (new: `wp_auth_header=${WIREPOD_AUTH_HEADER
 | Stage 3.2 | `robot/firmware/{settings,smoke}.sh`, `robot/openmic/{lib,probe}.sh`, `robot/volume-probe/{lib,pcvoice}.sh`, `robot/unlock/power-stress.sh`: every `$server`/`$api` curl gets `"${wp_auth[@]}"` | `robot/firmware/tests/pc-voice.sh`: its curl stub log must show `-H @` on every `/api-sdk/` line. Red: remove it from one `settings.sh` curl → FAIL; restore. `grep -rnE 'curl[^|]*(\$server|\$api|\$url|:8080)' scripts robot --include=*.sh \| grep -v wp_auth` → empty | `make check` |
 | Stage 3.3 `[USER]` | deploy (server pin moves via `make ship`, user's ask only; then `make start`) — silent checks only | see Stage 5 rows 1–4 | — |
 
-## Stage 4 — key readback (only if DK = B)
+## Stage 4 — key readback (DK = B)
 
-Focus: `webauth/redact.go`, `webauth/redact_test.go`.
+Focus: `webauth/redact.go`, `webauth/redact_test.go`, `scripts/llm.sh`, `scripts/tests/wirepod-auth.sh`.
 
 | slice | task | falsifier (red demo first) | gate |
 |---|---|---|---|
 | Stage 4.1 | authenticated GET `/api/get_config`, `/api/get_kg_api`, `/api/get_weather_api`: buffer the upstream body, set non-empty `Weather.Key`, `Knowledge.Key` (and `key` fields of the two `get_*_api` replies) to `MaskedKey`; POST `set_kg_api`/`set_weather_api` with key == `MaskedKey` → substitute `vars.APIConfig`'s current key | `TestRedactKeys` (stub handler returns a known key → body lacks it, has `MaskedKey`); `TestMaskedKeyRoundTrip` (POST `MaskedKey` → stub sees the original key). Red: skip the `Knowledge.Key` rewrite → `TestRedactKeys` fails; restore | `go test ./pkg/myvector/webauth/...`; `make check` |
+| Stage 4.2 | `llm.sh`: `ping` and `backup` fill a `MaskedKey` reply's key from `${WIREPOD_API_CONFIG:-<secrets>/server/apiConfig.json}` `knowledge.key` (file read in python, never argv) | `scripts/tests/wirepod-auth.sh`: fake curl answers `MaskedKey`, temp apiConfig holds `kg-SECRET` → `backup` file has `kg-SECRET`. Red: drop the fill → FAIL; restore | `make check` |
 
 ## Stage 5 — full verify, live e2e, review
 
