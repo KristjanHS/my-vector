@@ -6,7 +6,11 @@ A Vector robot server that answers in Estonian and English with LLMs.
 [![Docker](https://github.com/KristjanHS/my-vector/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/KristjanHS/my-vector/actions/workflows/docker-publish.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-my-vector is a fork of [wire-pod](https://github.com/kercre123/wire-pod), the open-source server for the Anki [Vector](https://web.archive.org/web/20190417120536if_/https://www.anki.com/en-us/vector) robot. It adds LLM answers, PC voices, Estonian speech recognition and a long-term memory.
+my-vector is a fork of [wire-pod](https://github.com/kercre123/wire-pod), the open-source server for the Anki [Vector](https://en.wikipedia.org/wiki/Vector_(robot)) robot. It adds LLM answers, PC voices, Estonian speech recognition and a long-term memory.
+
+<img src="docs/images/vector.jpg" alt="Anki Vector robot on its charger, with its light cube" width="420">
+
+<sub>Photo: [Ian Hughes](https://www.flickr.com/photos/epredator/45201795721/), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), resized.</sub>
 
 ## Quick start
 
