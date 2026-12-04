@@ -35,6 +35,8 @@ const (
 	ExitConnected = 3
 	// ExitBusy is wifi.sh's exit for "a test/switch job is running on the robot".
 	ExitBusy = 4
+	// ExitQuiet is wifi.sh's exit for "the robot sound lock is on": no reboot (a boot makes sound).
+	ExitQuiet = 5
 )
 
 // RoamEvery is how often Roam asks wifi.sh roam (a ~4 s scan on the robot).
@@ -65,7 +67,7 @@ type reply struct {
 	Message  string    `json:"message,omitempty"`
 }
 
-// request is a POST: {"action":"add","ssid","password"} or {"action":"forget"|"test"|"switch","hex"}.
+// request is a POST: {"action":"add","ssid","password"}, {"action":"forget"|"test"|"switch","hex"} or {"action":"reboot"}.
 type request struct {
 	Action   string `json:"action"`
 	SSID     string `json:"ssid"`
@@ -95,8 +97,12 @@ func (q *request) valid() error {
 		if !hexSSID.MatchString(q.Hex) {
 			return errors.New("hex: the SSID as lowercase hex")
 		}
+	case "reboot":
+		if q.SSID != "" || q.Password != "" || q.Hex != "" {
+			return errors.New("reboot: no other fields")
+		}
 	default:
-		return errors.New(`action: "add", "forget", "test" or "switch"`)
+		return errors.New(`action: "add", "forget", "test", "switch" or "reboot"`)
 	}
 	return nil
 }
@@ -142,8 +148,8 @@ func Parse(out string) []Network {
 }
 
 // Handler serves API: GET lists the networks (?job: the test/switch job's line instead); POST (application/json
-// request) adds, forgets, tests or switches to one — test/switch only start the robot-side job.
-// A refusal (the robot is on that network, or a job runs) is a 409; a wifi.sh or SSH failure is a 502 with its last line.
+// request) adds, forgets, tests or switches to one — test/switch only start the robot-side job — or reboots the robot.
+// A refusal (the robot is on that network, a job runs, or the sound lock is on) is a 409; a wifi.sh or SSH failure is a 502 with its last line.
 func Handler(w http.ResponseWriter, r *http.Request) {
 	var q request
 	args, stdin := []string{"list"}, ""
@@ -158,6 +164,8 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 		if q.Action == "add" {
 			args, stdin = []string{"add"}, q.SSID+"\n"+q.Password+"\n"
+		} else if q.Action == "reboot" {
+			args = []string{"reboot"}
 		} else {
 			args = []string{q.Action, q.Hex}
 		}
@@ -180,7 +188,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			logger.Println("myvector wifi " + args[0] + ": " + msg) // never the password: it is not in args or stderr
 		}
 		status := http.StatusBadGateway
-		if code == ExitConnected || code == ExitBusy {
+		if code == ExitConnected || code == ExitBusy || code == ExitQuiet {
 			status = http.StatusConflict
 		}
 		http.Error(w, msg, status)

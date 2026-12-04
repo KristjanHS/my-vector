@@ -59,6 +59,7 @@
     #status:empty { display: none; }
     #status { margin: -4px 0 10px; font-size: 14px; color: var(--muted); }
     #status.ok { color: var(--ok); } #status.err { color: var(--err); }
+    #status button { color: var(--text); font-size: 13px; padding: 3px 10px; margin-left: 4px; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-top: 16px; }
     .card > h2 { margin: 0; padding: 12px 16px 0; font-size: 15px; font-weight: 600; }
     .body { padding: 12px 16px 16px; display: grid; gap: 14px; }
@@ -173,11 +174,34 @@
       } finally { setBusy(false); }
     }
 
-    // A change counts from Vector's next boot (no WiFi restart): say so, then re-read the list.
+    // A change counts from Vector's next boot (no WiFi restart): say so, re-read the list, then offer the reboot
+    // (the button lives in the status line, so the next status() removes it).
     async function changed(msg) {
       const done = msg + ". Vector uses this from its next boot — reboot it once when convenient.";
       status(done + " Updating the list…", "ok");
       status((await load(true)) ? done : done + " (Could not re-read the list: press Refresh.)", "ok");
+      $("status").append(" ", el("button", { type: "button", textContent: "Reboot Vector", onclick: reboot }));
+    }
+
+    // reboot restarts Vector, then re-reads the list until he answers again (SSH fails while he is down).
+    async function reboot() {
+      if (busy || !confirm("Reboot Vector now? He is offline for about a minute and makes his start-up sounds.")) return;
+      setBusy(true);
+      status("Rebooting Vector — offline for about a minute…");
+      try {
+        await call("POST", { action: "reboot" });
+        await new Promise((r) => setTimeout(r, 20000)); // he still answers for a few seconds before going down
+        const end = Date.now() + 160000;
+        let back = false;
+        while (!back && Date.now() < end) {
+          await new Promise((r) => setTimeout(r, 5000));
+          back = await load(true);
+          setBusy(true); // load() re-enabled the buttons
+        }
+        if (back) status("Vector is back. Saved networks count now: Test or Switch moves him to one.", "ok");
+        else status("No answer from Vector yet: press Refresh in a minute.", "err");
+      } catch (e) { status(e.message, "err"); }
+      finally { setBusy(false); }
     }
 
     async function forgetNet(n) {

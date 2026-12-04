@@ -125,7 +125,8 @@ func TestRejectsBadInputWithoutRunning(t *testing.T) {
 		`{"action":"add","ssid":"home","password":"` + strings.Repeat("a", 64) + `x"}`,
 		`{"action":"forget","hex":"4C"}`,
 		`{"action":"forget","hex":"4; reboot"}`,
-		`{"action":"reboot"}`,
+		`{"action":"reboot","hex":"41"}`,
+		`{"action":"restart"}`,
 		`{"action":"add","ssid":"home","password":"12345678","extra":1}`,
 	} {
 		if w := do(http.MethodPost, body); w.Code != http.StatusBadRequest {
@@ -183,6 +184,21 @@ func TestTestSwitchAndJob(t *testing.T) {
 		if w := do(http.MethodPost, body); w.Code != http.StatusBadRequest || len(*calls) != 0 {
 			t.Errorf("%s: %d, calls %d; want 400, none", body, w.Code, len(*calls))
 		}
+	}
+}
+
+func TestReboot(t *testing.T) {
+	calls := fake(t, "ok: Vector is rebooting\n", "", 0)
+	w := do(http.MethodPost, `{"action":"reboot"}`)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "rebooting") {
+		t.Fatalf("reboot: %d %s", w.Code, w.Body)
+	}
+	if got := (*calls)[0].args; !reflect.DeepEqual(got, []string{"reboot"}) {
+		t.Fatalf("reboot args %v", got)
+	}
+	fake(t, "", "wifi: the robot sound lock is on (a boot makes sound); reboot Vector after it ends\n", ExitQuiet)
+	if w := do(http.MethodPost, `{"action":"reboot"}`); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "sound lock") {
+		t.Errorf("sound lock: %d %s, want 409", w.Code, w.Body)
 	}
 }
 

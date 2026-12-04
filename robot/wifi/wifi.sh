@@ -20,13 +20,15 @@
 #                                   73 for an idle one (2026-11-07; iw: -61 vs -47 dBm).
 #                                   wire-pod runs it every few minutes (myvector/wifi Roam). SSIDs with a backslash or
 #                                   edge spaces never match iw's escaped names, so they are never roamed to.
+#        wifi.sh reboot             reboot the robot (~1 min offline) so saved/forgotten networks count; it rejoins the
+#                                   network it used last. Makes boot sounds, so it is refused while the sound lock is on.
 #   add/forget only change connman's files and never restart connman: the robot stays online, and the change
 #   counts from its next boot (a restart can get a new DHCP address, so the robot looks offline: 2026-11-07).
 #   Re-saving a saved network drops connman's in-memory copy (else it saves the old password back): until the next
 #   boot connman will not fail over to that one. list counts a network as saved only while its file holds a password.
 #   The connected network is refused (a wrong password would strand the robot until BLE setup). wire-pod's WiFi page runs this.
 #   Exit 0 = done; 1 = bad input or SSH failed; 2 = SETUP (robot/env.sh); 3 = refused: the robot is on that network now;
-#   4 = refused: a test/switch job is running.
+#   4 = refused: a test/switch job is running; 5 = refused: the robot sound lock is on (reboot).
 set -uo pipefail
 export LC_ALL=C # byte lengths and [[:print:]] in ASCII
 here=$(cd "$(dirname "$0")" && pwd)
@@ -171,11 +173,24 @@ done
     echo "ok: roam: a saved network is stronger (${BASH_REMATCH[3]} vs ${BASH_REMATCH[2]} dBm)"
     exec env WIFI_ROAM=1 "$0" switch "${BASH_REMATCH[1]}"
     ;;
+  reboot)
+    (($# == 1)) || die "usage: wifi.sh reboot"
+    # silent=1 skips env.sh's guard for the other actions; a boot is not silent.
+    ! quiet_locked || { echo "wifi: the robot sound lock is on (a boot makes sound); reboot Vector after it ends" >&2; exit 5; }
+    # Detached and a second late, so this SSH session ends cleanly before the robot goes down.
+    out=$(remote 0 'busy && { echo busy; exit 0; }
+setsid sh -c "sleep 1; /sbin/reboot" </dev/null >/dev/null 2>&1 &
+echo started' </dev/null) || exit
+    case ${out##*$'\n'} in
+      started) echo "ok: Vector is rebooting" ;;
+      *) result "$out" "" ;;
+    esac
+    ;;
   status)
     (($# == 1)) || die "usage: wifi.sh status"
     out=$(remote 0 'if grep -qs ^running $j && ! busy; then echo "failed: the job stopped without a result; Refresh shows the network Vector is on"
 else cat $j 2>/dev/null || echo none; fi' </dev/null) || exit
     printf '%s\n' "${out##*$'\n'}"
     ;;
-  *) die "usage: wifi.sh list | add | forget <ssid-hex> | test|switch <ssid-hex> | status | roam" ;;
+  *) die "usage: wifi.sh list | add | forget <ssid-hex> | test|switch <ssid-hex> | reboot | status | roam" ;;
 esac

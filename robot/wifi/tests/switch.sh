@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host test of wifi.sh test|switch's address rule (make check): a fake ssh captures the remote script; no robot.
+# Host test of wifi.sh test|switch's address rule and reboot (make check): a fake ssh captures the remote script; no robot.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 die() { echo "FAIL: wifi switch test: $*" >&2; exit 1; }
@@ -26,4 +26,14 @@ echo \$keep"
 [[ $(keep 192.168.1.76 192.168.1.76) == 1 ]] || die "ROBOT_IP = wlan0 address: address check skipped"
 [[ $(keep vector.ts.net 192.168.1.76) == 1 ]] || die "non-IPv4 ROBOT_IP: address check skipped"
 [[ $(keep 100.64.0.9 192.168.1.76 1) == 1 ]] || die "roam: address check skipped"
-echo "PASS: wifi switch address rule"
+
+# reboot: the detached remote reboot parses; the sound lock refuses it (exit 5) before any ssh
+rm -f "$t/script"
+out=$(PATH=$t/bin:$PATH ROBOT_ENV=$t/env WIFI_TEST_OUT=$t/script MYVECTOR_QUIET_FILE=$t/none "$here/../wifi.sh" reboot) ||
+  die "wifi.sh reboot exit $?"
+[[ $out == "ok: Vector is rebooting" ]] || die "reboot said: $out"
+sh -n "$t/script" && grep -q 'setsid sh -c "sleep 1; /sbin/reboot"' "$t/script" || die "rendered reboot script"
+rm -f "$t/script"; echo "$(($(date +%s) + 600)) - test" >"$t/quiet"; rc=0
+PATH=$t/bin:$PATH ROBOT_ENV=$t/env WIFI_TEST_OUT=$t/script MYVECTOR_QUIET_FILE=$t/quiet "$here/../wifi.sh" reboot >/dev/null 2>&1 || rc=$?
+[[ $rc == 5 && ! -e $t/script ]] || die "sound lock: reboot exit $rc (want 5, no ssh)"
+echo "PASS: wifi switch address rule + reboot"
