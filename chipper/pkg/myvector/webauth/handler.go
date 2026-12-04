@@ -101,7 +101,7 @@ func (g *guard) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := &stripCORS{ResponseWriter: w}
-	g.next.ServeHTTP(sc, r)
+	keyGuard(sc, r, g.next)
 	sc.strip() // a handler that never wrote: net/http sends the headers after we return
 }
 

@@ -75,11 +75,11 @@ func TestHandlerTable(t *testing.T) {
 		{"no creds from loopback (D8)", req{target: "/api/get_config"}, 401, ""},
 		{"html GET → login", req{target: "/settings?x=1", hdr: map[string]string{"Accept": "text/html"}}, 303, LoginPath + "?next=" + url.QueryEscape("/settings?x=1")},
 		{"html GET //evil → next=/", req{target: "//evil.example/x", hdr: map[string]string{"Accept": "text/html"}}, 303, LoginPath + "?next=%2F"},
-		{"bearer", req{target: "/api/get_config", hdr: map[string]string{"Authorization": bearer}}, 200, ""},
+		{"bearer", req{target: "/api/get_logs", hdr: map[string]string{"Authorization": bearer}}, 200, ""},
 		{"wrong bearer", req{target: "/api/get_config", hdr: map[string]string{"Authorization": "Bearer nope"}}, 401, ""},
 		{"wrong bearer + good cookie", req{target: "/", hdr: map[string]string{"Authorization": "Bearer nope", "Cookie": cookie}}, 401, ""},
 		{"basic scheme", req{target: "/", hdr: map[string]string{"Authorization": "Basic " + testTok}}, 401, ""},
-		{"cookie", req{target: "/api/get_config", hdr: map[string]string{"Cookie": cookie}}, 200, ""},
+		{"cookie", req{target: "/api/get_logs", hdr: map[string]string{"Cookie": cookie}}, 200, ""},
 		{"forged cookie", req{target: "/", hdr: map[string]string{"Cookie": CookieName + "=1.2.3"}}, 401, ""},
 		{"cookie same-site fetch", req{target: "/", hdr: map[string]string{"Cookie": cookie, "Sec-Fetch-Site": "same-site"}}, 403, ""},
 		{"cookie cross-site fetch", req{target: "/", hdr: map[string]string{"Cookie": cookie, "Sec-Fetch-Site": "cross-site"}}, 403, ""},
@@ -121,7 +121,7 @@ func TestSafeNext(t *testing.T) {
 
 func TestAPIDropsCORS(t *testing.T) {
 	g, _ := testGuard(t)
-	w := g.do(req{target: "/api/get_config", hdr: map[string]string{"Authorization": "Bearer " + testTok}})
+	w := g.do(req{target: "/api/get_logs", hdr: map[string]string{"Authorization": "Bearer " + testTok}})
 	if v := w.Header().Get("Access-Control-Allow-Origin"); v != "" || w.Header().Get("Access-Control-Allow-Headers") != "" {
 		t.Errorf("/api/ reply keeps CORS: %q", v)
 	}
