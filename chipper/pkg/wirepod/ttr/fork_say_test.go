@@ -1,6 +1,7 @@
 package wirepod_ttr
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/caption"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/lang"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/voice"
 	"google.golang.org/grpc"
@@ -89,5 +91,40 @@ func TestForkSayTextCutByInterrupt(t *testing.T) {
 	forkSayText("hello", robot)
 	if len(r.errs) != 1 || !errors.Is(r.errs[0], context.Canceled) {
 		t.Fatalf("SayText ctx errs = %v, want [context.Canceled]", r.errs)
+	}
+}
+
+type captionSayRobot struct {
+	sayRobot
+	fakeFace
+}
+
+func TestForkSayTextCaptions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "myvectorConfig.json")
+	old := voice.SettingsPath
+	voice.SettingsPath = func() string { return path }
+	t.Cleanup(func() { voice.SettingsPath = old })
+	lang.UseForTest(t, lang.English) // stock T1: Speak goes straight to SayText, no PC voice service
+	set := voice.Settings{T1: voice.Stock, T2: voice.Stock, T1ET: "mari", T2ET: "mari", Slow: 1}
+	for _, on := range []bool{false, true} {
+		set.Captions = on
+		if err := voice.Save(set); err != nil {
+			t.Fatal(err)
+		}
+		forkBegin(nil, "", false, "Mida sa näed?") // vector.Vector{}'s SerialNo is ""
+		r := &captionSayRobot{}
+		robot := &vector.Vector{Conn: r}
+		forkSayLine("Vaatan.", robot)
+		forkSayText("Ma näen kassi.", robot)
+		want := 0
+		if on {
+			want = 1
+		}
+		if f := r.got(); len(f) != want || (on && !bytes.Equal(f[0], caption.Frame("Mida sa näed?", "Ma näen kassi."))) {
+			t.Errorf("captions %v: %d face sends, want %d of heard + the first answer sentence (not the V18 line)", on, len(f), want)
+		}
+		if len(r.said) != 2 {
+			t.Errorf("captions %v: said %d lines, want 2", on, len(r.said))
+		}
 	}
 }

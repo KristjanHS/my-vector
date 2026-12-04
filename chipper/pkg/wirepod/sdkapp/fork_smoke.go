@@ -121,7 +121,7 @@ const captionMsDefault, captionMsMax = 6000, 30000
 func captionArgs(r *http.Request) (heard, text string, ms int, err error) {
 	heard, text, ms = r.FormValue("heard"), r.FormValue("text"), captionMsDefault
 	if text == "" || len([]rune(heard+text)) >= 600 {
-		return "", "", 0, fmt.Errorf("text must be 1-599 characters")
+		return "", "", 0, fmt.Errorf("text (with heard) must be 1-599 characters")
 	}
 	if v := r.FormValue("ms"); v != "" {
 		if ms, err = strconv.Atoi(v); err != nil || ms < 1 || ms > captionMsMax {

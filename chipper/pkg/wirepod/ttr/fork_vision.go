@@ -21,7 +21,7 @@ import (
 )
 
 // forkVisionSay speaks forkVisionDown's and forkPhotoShot's lines; a var so tests fake it.
-var forkVisionSay = forkSayText
+var forkVisionSay = forkSayLine
 
 // forkVisionDown is DoGetImage's stream-create error hook (plan vision-setting V8): one native line, never a retry.
 // look (nil = none) ends before it speaks (W12).

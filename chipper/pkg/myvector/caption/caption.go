@@ -34,8 +34,10 @@ var (
 	ruleColor   = color.RGBA{0x30, 0x80, 0xc0, 0xff}
 )
 
+// faces' opentype.Face values are not safe for concurrent use: every use holds mu.
 var faces struct {
 	once          sync.Once
+	mu            sync.Mutex
 	heard, answer font.Face
 }
 
@@ -61,6 +63,12 @@ func mustFace(ttf []byte) font.Face {
 // Lines is heard cut to one line and answer wrapped to answerLines, each cut with "…" when it overflows.
 func Lines(heard, answer string) (h string, a []string) {
 	loadFaces()
+	faces.mu.Lock()
+	defer faces.mu.Unlock()
+	return lines(heard, answer)
+}
+
+func lines(heard, answer string) (h string, a []string) {
 	width := fixed.I(W - 2*pad)
 	if hl := wrap(faces.heard, heard, width, 1); len(hl) > 0 {
 		h = hl[0]
@@ -100,7 +108,10 @@ func fit(f font.Face, line string, w fixed.Int26_6, more bool) string {
 
 // Frame renders heard (dim, one line) over a rule and answer (white, up to three lines) as big-endian RGB565, W·H·2 bytes.
 func Frame(heard, answer string) []byte {
-	h, a := Lines(heard, answer)
+	loadFaces()
+	faces.mu.Lock()
+	defer faces.mu.Unlock()
+	h, a := lines(heard, answer)
 	img := image.NewRGBA(image.Rect(0, 0, W, H))
 	draw.Draw(img, img.Bounds(), image.Black, image.Point{}, draw.Src)
 	text(img, faces.heard, heardColor, h, 0)

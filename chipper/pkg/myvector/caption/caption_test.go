@@ -86,3 +86,22 @@ func TestHoldStops(t *testing.T) {
 		t.Fatalf("sent after stop: %d", d.count())
 	}
 }
+
+// Run under -race (make check's go tests do not): overlapping Frame calls share the font faces.
+func TestFrameConcurrent(t *testing.T) {
+	want := Frame("Mis ilm täna on?", "Täna on päikeseline ja soe.")
+	var wg sync.WaitGroup
+	for g := 0; g < 4; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 5; i++ {
+				if !bytes.Equal(Frame("Mis ilm täna on?", "Täna on päikeseline ja soe."), want) {
+					t.Error("concurrent Frame differs")
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
