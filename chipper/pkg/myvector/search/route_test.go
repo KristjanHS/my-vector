@@ -97,7 +97,15 @@ func TestRoute(t *testing.T) {
 		{"kas sa oled soe", et, None},
 		{"mul on külm", et, None},
 		{"kui külm praegult on?", et, Weather},
-		{"mitu kraadi on?", et, Weather},
+		{"kui külm õues on?", et, Weather},
+		{"mitu kraadi õues on?", et, Weather},
+		{"mitu kraadi on?", et, None}, // no context word, like "mitu kraadi vesi on?"
+		{"kui külm tee on?", et, None},
+		{"kui külm sul on?", et, None},
+		{"tee on nüüd külm", et, None},
+		{"lumi on nüüd valge", et, None},
+		{"mitu kraadi su palavik on?", et, None},
+		{"kohv on praegu liiga külm", et, Weather}, // accepted false positive: "praegu" is weather context
 		{"mul on praegu külm", et, None},
 		{"kui soe tee on?", et, None},
 		{"eesti majanduskriisi kohta, otsing on sul olemas, kasuta otsingu käsklusi.", et, Live},

@@ -46,6 +46,8 @@ func TestEnglish(t *testing.T) {
 		"tänava": "tänava", "tänan": "tänan", "kursis": "kursis", "hindamine": "hindamine", "hinded": "hinded",
 		"hinnang": "hinnang", "turundus": "turundus",
 		"turul": "market", "hinnad": "price", "tänased": "today", "kuudised": "news",
+		// a news compound names its topic
+		"spordiuudiseid": "spordiuudiseid", "kultuuriuudised": "kultuuriuudised",
 	} {
 		if got := English(in); got != want {
 			t.Errorf("English(%q) = %q, want %q", in, got, want)
@@ -76,6 +78,7 @@ func TestIsNews(t *testing.T) {
 		"latest stock market news":           true,
 		"how is the stock market doing":      true,
 		"mis kuudised täna on, eesti kohta?": true,
+		"otsi spordiuudiseid":                true,
 	} {
 		if got := IsNews(s); got != want {
 			t.Errorf("IsNews(%q) = %v, want %v", s, got, want)
@@ -121,6 +124,25 @@ func TestFollowQuery(t *testing.T) {
 		}
 		if q.Text != c.want || !q.News || topic == "" {
 			t.Errorf("%q after %q: query %q news %v topic %q, want %q news", c.sentence, c.prev, q.Text, q.News, topic, c.want)
+		}
+	}
+}
+
+// A lone cued word is a new topic (L2) unless it is a cue word or a deictic word points back.
+func TestFollowQueryLoneWord(t *testing.T) {
+	for _, c := range []struct {
+		sentence, prev, l, want string
+		news                    bool
+	}{
+		{"otsi tema vanust", "kes on Kaja Kallas", "et-EE", "kaja kallas vanust", false},
+		{"otsi uudiseid", "mis on euro kurss?", "et-EE", "euro kurss uudiseid", true},
+		{"otsi täna", "mis on euro kurss?", "et-EE", "euro kurss täna", false},
+		{"search news", "search nvidia stock", "en-US", "nvidia stock news", true},
+		{"otsi mulle postkvantumi", incident, "et-EE", "postkvantumi", false}, // a self word points at no topic
+		{"otsi, kas postkvantum.", incident, "et-EE", "postkvantum", false},
+	} {
+		if q, _ := followQuery(c.sentence, []string{c.prev}, c.l); q.Text != c.want || q.News != c.news {
+			t.Errorf("%q after %q: query %q news %v, want %q news %v", c.sentence, c.prev, q.Text, q.News, c.want, c.news)
 		}
 	}
 }
@@ -195,6 +217,7 @@ func TestRelevant(t *testing.T) {
 		{"cue words only keep all", "uudis", junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
 		{"time words are cues", "tänased uudised today week viimane", junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
 		{"misheard news form is a cue (L4)", "kuudised", junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
+		{"a news compound is a topic word", "spordiuudiseid", []Result{{Title: "Spordiuudised: Tänak võitis"}, {Title: "Ilm"}}, "Spordiuudised: Tänak võitis"},
 		{"intensifier dropped (L5)", Keywords("mis on tänase täiesti uudises?"), junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
 		{"inflected form starts its base", "lätis", []Result{{Title: "Läti valitsus"}, {Title: "Leedu"}}, "Läti valitsus"},
 		{"possessive dropped", "fed's", []Result{{Title: "Fed holds rates"}, {Title: "Feast"}}, "Fed holds rates"},

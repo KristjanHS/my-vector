@@ -106,14 +106,13 @@ var tables = map[string]cues{
 				"vihmast", "vihmaga", "vihmasadu", "vihmasaju", "tuul", "tuult", "tuulega", "tuuline", "tuulist",
 				"tuuliseks", "tuulekiirus"},
 			prefix: []string{"ilmateat", "ilmaprognoos", "lumesadu", "lumesaju", "päikesepaiste"},
-			// not "kui soe": "kui soe tee on?"
-			phrases: words("kui külm", "mitu kraadi"),
 		},
 		weatherWeak: table{exact: []string{"soe", "sooja", "soojem", "soojaks", "külm", "külma", "külmem", "külmaks",
 			"palav", "palavat", "palavaks", "lumi", "lund", "lume", "sadama", "sadu", "kraad", "kraadi", "kraade",
 			"kraadid", "kraadini", "temperatuur", "temperatuuri", "prognoos", "prognoosi", "prognoosid"}},
+		// not "nüüd": "tee on nüüd külm"; "kui külm"/"mitu kraadi" are weak too ("kui külm tee on?")
 		weatherCtx: []string{"täna", "tänane", "homme", "homne", "ülehomme", "õues", "väljas", "õhtul", "hommikul",
-			"öösel", "päeval", "nädalavahetusel", "nädalavahetuseks", "praegu", "praegult", "hetkel", "nüüd"},
+			"öösel", "päeval", "nädalavahetusel", "nädalavahetuseks", "praegu", "praegult", "hetkel"},
 		live: table{
 			exact:  []string{"bitcoin", "bitcoini"},
 			prefix: []string{"uudis", "lahtiolek"},

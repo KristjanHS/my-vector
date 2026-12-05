@@ -34,8 +34,9 @@ var filler = []string{
 var polite = []string{"can", "could", "would", "will", "please", "palun", "kas", "saad", "saaksid", "võiksid",
 	"võid", "oskad"}
 
-// stop is always dropped; command only in the leading run of lead and command tokens (Keywords).
-var stop, command, lead = map[string]bool{}, map[string]bool{}, map[string]bool{}
+// stop is always dropped; command only in the leading run of lead and command tokens (Keywords); deictic is every
+// language's deictic tokens.
+var stop, command, lead, deictic = map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 
 func init() {
 	add := func(m map[string]bool, ws []string) {
@@ -49,6 +50,7 @@ func init() {
 	for _, c := range tables {
 		add(stop, c.self)
 		add(stop, c.deictic)
+		add(deictic, c.deictic)
 		add(command, c.command.exact)
 		add(lead, c.self)
 	}
@@ -213,8 +215,10 @@ func carried(sentence string, prev []string, l string) string {
 	if (cueless && !points(sentence)) || (!cueless && !refersBack(sentence)) {
 		return ""
 	}
-	own := content(sentence) // a new topic only when it is the whole ask: no pointer, no "number N"
-	newTopic := !cueless && len(own) == 1 && !pointer[own[0]] && !trailing[own[0]]
+	// a new topic is a lone non-cue word: no pointer, trailing or deictic word ("otsi tema vanust"), no "number N"
+	own := content(sentence)
+	newTopic := !cueless && len(own) == 1 && !pointer[own[0]] && !trailing[own[0]] && !cueWord(own[0]) &&
+		!slices.ContainsFunc(tokens(sentence), func(w string) bool { return deictic[w] })
 	for i, p := range prev {
 		if i == 2 {
 			break
@@ -450,15 +454,19 @@ func matched(ws, rws []string) []string {
 	return hit
 }
 
-// newsWord holds a news form anywhere: compounds ("majandusuudised") and STT's stray first letter ("kuudised", L4).
-func newsWord(w string) bool { return strings.Contains(w, "uudis") }
+// newsWord starts with a news form, or after STT's stray first letter ("kuudised", L4); a compound ("spordiuudised")
+// names its topic.
+func newsWord(w string) bool {
+	i := strings.Index(w, "uudis")
+	return i == 0 || i > 0 && utf8.RuneCountInString(w[:i]) == 1
+}
 
 // IsNews: the sentence asks for news or markets (search-news-quality N3). Bare "market"/"stock" are not cues
 // ("christmas market", "in stock"); the pair "stock market(s)" is.
 func IsNews(sentence string) bool {
 	toks := tokens(sentence)
 	for i, w := range toks {
-		if newsWord(w) || slices.Contains([]string{"news", "headlines", "stocks"}, w) {
+		if strings.Contains(w, "uudis") || slices.Contains([]string{"news", "headlines", "stocks"}, w) {
 			return true
 		}
 		if w == "stock" && i+1 < len(toks) && (toks[i+1] == "market" || toks[i+1] == "markets") {
