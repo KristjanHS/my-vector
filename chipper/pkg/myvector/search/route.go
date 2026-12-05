@@ -129,7 +129,8 @@ var tables = map[string]cues{
 		recent: table{phrases: words("kes on", "kes oli", "mis * juhtus", "mis * toimub", "mis * toimus")},
 		command: table{
 			exact: []string{"otsi", "otsige", "guugelda", "googelda", "guugeldage", "googeldage"},
-			// "^ otsin * kohta": a mis-heard "otsi" ("otsin kuiduseid … valimiste kohta"); "otsin prille" stays none.
+			// "^ otsin * kohta" ("about"; "otsin prille" stays none) also fires on "kohta" = place ("otsin endale uut
+			// kohta"): an accepted false positive.
 			phrases: words("^ otsin * kohta", "vaata * järele", "uuri * välja", "leia * netist", "leia * internetist"),
 		},
 		self: []string{"sa", "sina", "sinu", "su", "sind", "sul", "sulle", "sinuga", "sinust", "ma", "mina", "minu",

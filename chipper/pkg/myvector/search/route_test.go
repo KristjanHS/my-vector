@@ -68,7 +68,8 @@ func TestRoute(t *testing.T) {
 		{"otsin prille", et, None},
 		{"otsin kuiduseid mobiiliga valimiste kohta eestis.", et, Live},
 		{"otsin infot Tallinna kohta", et, Live},
-		{"otsin uudiseid", et, Live},
+		{"otsin endale uut kohta", et, Live}, // accepted false positive: "kohta" = place
+		{"otsin uudiseid", et, Live},         // via the live "uudis" prefix, not the command cue
 		{"ma otsin oma võtmeid", et, None},
 		{"ma otsin infot valimiste kohta", et, None},
 		{"search for semiconductor news", en, Live},
