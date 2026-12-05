@@ -1,6 +1,7 @@
 # Backlog
 
 ## OWED[USER]
+- connman ignores tailscale0 live (`2026-12-05-connman-ignore-tailscale0.md (docs/plans/archive/)` row 3): robot on the home LAN, after `make ship`, over LAN ssh `systemctl restart connman; sleep 5; ip -o -4 addr show tailscale0 | grep -q inet`, then `robot/tailscale/doctor.sh` exits 0; fails → `doctor.sh --heal`, keep its `was:` line.
 - Voice stream split live listen (`2026-11-12-ai-debt-sweep.md (docs/plans/)` Stage 4.1): `make ship`, quiet status ≠ 3, ask before sound; one PC-voice answer plays whole, no cut or stutter, and "hey vector" mid-answer stops it; `robot/quiet/scan.sh '<t>'` exits 0.
 - Shared page CSS eyeball (`2026-11-12-ai-debt-sweep.md (docs/plans/)` Stage 3.3): after `make ship`, open `/myvector/voice`, `/myvector/prompt`, `/myvector/wifi` in light and dark — colours, buttons, cards and the sticky top bar look as before.
 - Web login voice turn live (`2026-11-11-webui-auth.md (docs/plans/)` Stage 5 row 7): quiet status ≠ 3, ask before sound; "Hey Vector, what time is it?" → robot answers; `robot/quiet/scan.sh '<t>'` exits 0

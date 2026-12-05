@@ -1,6 +1,6 @@
 # connman leaves tailscale0 alone
 
-Status: rows 1–2 in code; row 3 (live, after `make ship`) owed. Cause and both proof runs: commit `1e80500`.
+Status: ✅ SHIPPED (code cddb907); row 3 live check → `docs/backlog.md` §OWED[USER].
 
 | id | ruling | edit site |
 |---|---|---|

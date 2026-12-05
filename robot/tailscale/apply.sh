@@ -2,7 +2,8 @@
 # Install tailscaled on the robot as a boot unit (plan D2/D4/D5): the binaries fetch.sh unpacked into <main>/robot/work/tailscale/
 # go to TS_DIR when their sha256 differs, TS_UNIT is written + enabled + started, then `tailscale up` runs only while the node is
 # not logged in and TS_AUTHKEY exists (else WARN). The key reaches the robot on ssh stdin into /run, never in argv (D4). The unit owns the
-# OUTPUT -o tailscale0 ACCEPT pair (D13: base OUTPUT is policy DROP). A new binary or unit text while tailscaled runs needs a restart, whose
+# OUTPUT -o tailscale0 ACCEPT pair (D13: base OUTPUT is policy DROP). A connman drop-in (`connmand -I tailscale0`, daemon-reload only, no restart) keeps connman's next
+# start from downing tailscale0. A new binary or unit text while tailscaled runs needs a restart, whose
 # ExecStopPost cuts a tailnet ssh session with nothing to bring it back: unless ssh comes from PC_LAN_IP, the run WARNs and installs nothing.
 # Usage: robot/tailscale/apply.sh   idempotent; settings.sh runs it before netguard (D6). Exit 0 = applied (or WARN printed), 1 = FAIL, 2 = SETUP.
 set -euo pipefail
