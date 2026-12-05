@@ -244,64 +244,20 @@ func stream(ctx context.Context, v *vector.Vector, first []byte, body io.Reader)
 	}
 	done := make(chan error, 1)
 	var ours, verdict atomic.Bool // ours: our Complete went out; verdict: the robot ended the stream itself: no Cancel
-	go func() {
-		for {
-			r, err := c.Recv()
-			if err != nil {
-				if _, ok := status.FromError(err); ok {
-					done <- err // the gateway's refusal shows only here: Send gets io.EOF
-				}
-				return
-			}
-			var e error
-			switch {
-			case r.GetAudioStreamPlaybackComplete() != nil:
-				if !ours.Load() {
-					continue // an earlier playback's broadcast
-				}
-			case r.GetAudioStreamBufferOverrun() != nil:
-				e = errors.New("robot audio buffer overrun")
-			case r.GetAudioStreamPlaybackFailyer() != nil:
-				e = errors.New("robot audio playback failed")
-			default:
-				continue
-			}
-			verdict.Store(true)
-			done <- e
-			return
-		}
-	}()
+	go verdicts(c, done, &ours, &verdict)
 	err = c.Send(&vectorpb.ExternalAudioStreamRequest{AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamPrepare{
 		AudioStreamPrepare: &vectorpb.ExternalAudioStreamPrepare{AudioFrameRate: rate, AudioVolume: volume}}})
 	completed := false
+	var end time.Time // when the audio queued so far finishes playing
 	if err == nil {
 		defer func() { // a prepared stream left open starves vic-anim (sdk-audio-orphan.md (docs/plans/))
 			if !completed && !verdict.Load() {
-				c.Send(&vectorpb.ExternalAudioStreamRequest{AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamCancel{
-					AudioStreamCancel: &vectorpb.ExternalAudioStreamCancel{}}})
+				cancelStream(c)
 			}
 		}()
-	}
-	end := time.Now() // when the audio queued so far finishes playing
-	for b := first; err == nil && len(b) > 0; {
-		if now := time.Now(); end.Before(now) {
-			end = now
-		}
-		err = c.Send(&vectorpb.ExternalAudioStreamRequest{AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamChunk{
-			AudioStreamChunk: &vectorpb.ExternalAudioStreamChunk{AudioChunkSizeBytes: uint32(len(b)), AudioChunkSamples: b}}})
-		end = end.Add(time.Duration(len(b)) * time.Second / (2 * rate))
-		select {
-		case e := <-done: // overrun, failure or a closed stream; a PlaybackComplete counts only after our Complete
-			return e // (vic-anim sends it only after Complete/Cancel/cleanup, so an earlier one is stale)
-		default:
-		}
-		if err == nil {
-			sleep(ctx, time.Until(end)-lead)
-			if err = ctx.Err(); err == nil {
-				if b, err = readFrame(body); err == io.EOF {
-					err = nil
-				}
-			}
+		var ended bool
+		if end, ended, err = pump(ctx, c, first, body, done); ended {
+			return err
 		}
 	}
 	if err == nil {
@@ -327,14 +283,77 @@ func stream(ctx context.Context, v *vector.Vector, first []byte, body io.Reader)
 		return err
 	case <-ctx.Done(): // interrupted while our audio still plays: stop the robot (sctx outlives ctx by grace)
 		if !verdict.Load() {
-			c.Send(&vectorpb.ExternalAudioStreamRequest{AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamCancel{
-				AudioStreamCancel: &vectorpb.ExternalAudioStreamCancel{}}})
+			cancelStream(c)
 		}
 		return ctx.Err()
 	case <-time.After(time.Until(end) + tail):
 		logger.Println("myvector voice: no robot verdict " + tail.String() + " past the audio's end; stream ended unconfirmed")
 		return ctx.Err()
 	}
+}
+
+type playback = vectorpb.ExternalInterface_ExternalAudioStreamPlaybackClient
+
+func cancelStream(c playback) {
+	c.Send(&vectorpb.ExternalAudioStreamRequest{AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamCancel{
+		AudioStreamCancel: &vectorpb.ExternalAudioStreamCancel{}}})
+}
+
+// verdicts sends the robot's end of the stream to done: nil for the PlaybackComplete after ours, else the failure.
+func verdicts(c playback, done chan<- error, ours, verdict *atomic.Bool) {
+	for {
+		r, err := c.Recv()
+		if err != nil {
+			if _, ok := status.FromError(err); ok {
+				done <- err // the gateway's refusal shows only here: Send gets io.EOF
+			}
+			return
+		}
+		var e error
+		switch {
+		case r.GetAudioStreamPlaybackComplete() != nil:
+			if !ours.Load() {
+				continue // an earlier playback's broadcast
+			}
+		case r.GetAudioStreamBufferOverrun() != nil:
+			e = errors.New("robot audio buffer overrun")
+		case r.GetAudioStreamPlaybackFailyer() != nil:
+			e = errors.New("robot audio playback failed")
+		default:
+			continue
+		}
+		verdict.Store(true)
+		done <- e
+		return
+	}
+}
+
+// pump sends first + the rest of body paced to real time; end is when the queued audio finishes playing, ended
+// that done fired mid-send and err is its verdict.
+func pump(ctx context.Context, c playback, first []byte, body io.Reader, done <-chan error) (end time.Time, ended bool, err error) {
+	end = time.Now()
+	for b := first; err == nil && len(b) > 0; {
+		if now := time.Now(); end.Before(now) {
+			end = now
+		}
+		err = c.Send(&vectorpb.ExternalAudioStreamRequest{AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamChunk{
+			AudioStreamChunk: &vectorpb.ExternalAudioStreamChunk{AudioChunkSizeBytes: uint32(len(b)), AudioChunkSamples: b}}})
+		end = end.Add(time.Duration(len(b)) * time.Second / (2 * rate))
+		select {
+		case e := <-done: // overrun, failure or a closed stream; a PlaybackComplete counts only after our Complete
+			return end, true, e // (vic-anim sends it only after Complete/Cancel/cleanup, so an earlier one is stale)
+		default:
+		}
+		if err == nil {
+			sleep(ctx, time.Until(end)-lead)
+			if err = ctx.Err(); err == nil {
+				if b, err = readFrame(body); err == io.EOF {
+					err = nil
+				}
+			}
+		}
+	}
+	return end, false, err
 }
 
 var streams = struct {
