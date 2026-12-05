@@ -47,10 +47,10 @@ func clipAt(s string, n int, ws []string) string {
 			if last := len(r) - (n - 1); start > last {
 				start = last
 			}
-			if start < 0 {
-				start = 0
+			if start <= 0 {
+				return clip(s, n)
 			}
-			for start > 0 && start < at && r[start-1] != ' ' {
+			for start < at && r[start-1] != ' ' {
 				start++
 			}
 			tail := r[start:]

@@ -26,9 +26,9 @@ var forkClockCities = map[string][2]string{
 	"franciscos": {"San Franciscos", "America/Los_Angeles"},
 }
 
-// forkClockAskWords are the only words a world-clock ask may hold beside "kell…" and one forkClockCities name.
+// forkClockAskWords are the only words a world-clock ask may hold beside "kell" / "kella" / "kellaaeg" and one forkClockCities name.
 var forkClockAskWords = map[string]bool{"mis": true, "on": true, "palju": true, "praegu": true, "nüüd": true, "hetkel": true,
-	"ütle": true, "new": true, "los": true, "san": true}
+	"ütle": true, "palun": true, "seal": true, "new": true, "los": true, "san": true}
 
 var forkClockHours = []string{"", "üks", "kaks", "kolm", "neli", "viis", "kuus", "seitse", "kaheksa", "üheksa", "kümme",
 	"üksteist", "kaksteist", "kolmteist", "neliteist", "viisteist", "kuusteist"}
@@ -46,7 +46,7 @@ func forkClockReply(sentence string, home *time.Location) (string, bool) {
 		c, isCity := forkClockCities[w]
 		switch {
 		case w == "":
-		case strings.HasPrefix(w, "kell"):
+		case w == "kell" || w == "kella" || w == "kellaaeg":
 			kell = true
 		case isCity && city[0] == "":
 			city = c

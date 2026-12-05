@@ -101,7 +101,7 @@ func ForkProbeLLMFull(ctx context.Context, transcribedText, esn string) (ForkPro
 		res.Target += " (prefill " + opener + ")"
 	}
 	if cs, ok := forkCannedStreamFor(r, esn); ok { // forkLLMStream's templated weather turn: no LLM call
-		res.Target += " (weather template, no LLM)"
+		res.Target += " (canned reply, no LLM)"
 		res.Finish, res.RawAnswer = string(openai.FinishReasonStop), cs.text
 		res.Answer = forkProbeSpoken(removeSpecialCharacters(res.RawAnswer), false, rep)
 		return res, nil

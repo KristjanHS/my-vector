@@ -141,6 +141,15 @@ func TestRouteAfter(t *testing.T) {
 		{"tell me more", []string{incident}, false},
 		{"teisipäeval lähen linna", []string{incident}, false},
 		{"mis selle nimi on?", []string{incident}, false},
+		{"ma tean seda.", []string{incident}, false},
+		{"ma ei usu seda.", []string{incident}, false},
+		{"ära tee seda.", []string{incident}, false},
+		{"räägi midagi teist.", []string{incident}, false},
+		{"mine teise tuppa.", []string{incident}, false},
+		{"see oli minu esimene kord.", []string{incident}, false},
+		{"I like it", []string{incident}, false},
+		{"first, tell me a joke", []string{incident}, false},
+		{"tell me about the first", []string{incident}, true},
 	} {
 		if Route(c.sentence, "et-EE") != None {
 			t.Errorf("Route(%q) is not None (case precondition)", c.sentence)

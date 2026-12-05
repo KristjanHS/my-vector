@@ -150,12 +150,25 @@ func refersBack(sentence string) bool {
 	return false
 }
 
-// points: a cue-less sentence names an earlier ask: an ordinal, "number N", or a pointer other than "more" with only
-// trailing words after it.
+// tellWord asks for more about something; with a trailing word it is what makes a cue-less sentence a follow-up
+// ("ma tean seda", "mine teise tuppa" are chat).
+var tellWord = map[string]bool{"räägi": true, "ütle": true, "seleta": true, "selgita": true, "kirjelda": true, "loe": true,
+	"tell": true, "explain": true, "read": true}
+
+// fromOrdinal are the ordinal forms that point in a cue-less sentence ("esimesest", not "teist korda"); an English
+// ordinal points after "the".
+var fromOrdinal = map[string]bool{"esimesest": true, "esimesele": true, "teisest": true, "teisele": true,
+	"kolmandast": true, "kolmandale": true}
+
+// points: a cue-less sentence with a tellWord or trailing word names an earlier ask: a fromOrdinal, "the first",
+// "number N", or a pointer other than "more" with only trailing words after it.
 func points(sentence string) bool {
 	toks := tokens(sentence)
+	if !slices.ContainsFunc(toks, func(w string) bool { return tellWord[w] || trailing[w] }) {
+		return false
+	}
 	for i, w := range toks {
-		if ordinal[w] || numberAt(toks, i) {
+		if fromOrdinal[w] || numberAt(toks, i) || (i > 0 && toks[i-1] == "the" && ordinal[w]) {
 			return true
 		}
 		if !pointer[w] || w == "more" {

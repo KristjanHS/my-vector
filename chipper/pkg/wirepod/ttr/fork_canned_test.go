@@ -169,6 +169,8 @@ func TestForkCannedClock(t *testing.T) {
 		"mis kell on Bakuus?":               "",
 		"mis kell on?":                      "",
 		"mis kell algab kontsert Londonis?": "",
+		"kellel on Londonis?":               "",
+		"mis kell on Tokyos, palun?":        "Tokyos on kell 17:58, seitse tundi meist ees.",
 		"kas Tokyos on soe?":                "",
 	} {
 		forkCannedSet("e1", ask, lang.Estonian, prompt.OllamaEt)
@@ -179,6 +181,11 @@ func TestForkCannedClock(t *testing.T) {
 		if got != want {
 			t.Errorf("%q: canned %q, want %q", ask, got, want)
 		}
+	}
+	forkWeatherTemplate = func(string, string, func(string) string, *time.Location) (string, bool) { return "W", true }
+	forkCannedSet("e1", "mis kell on Tokyos?", lang.Estonian, prompt.OllamaEt)
+	if v, ok := forkCanned.Load("e1"); !ok || v.(forkCannedReply).text != "W" {
+		t.Errorf("weather template must win over the clock reply, got %v", v)
 	}
 	forkCannedSet("e1", "mis kell on Tokyos?", lang.Estonian, prompt.Ollama)
 	if _, ok := forkCanned.Load("e1"); ok {
