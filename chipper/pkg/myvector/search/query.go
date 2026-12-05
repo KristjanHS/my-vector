@@ -349,9 +349,8 @@ func cueWord(w string) bool {
 	return slices.Contains([]string{"news", "current", "top", "new", "uued", "uusi", "uut", "anna", "räägi", "ütle"}, w)
 }
 
-// Relevant keeps the results whose title or snippet matches a topic word of qs (search-news-quality N6, Q13/Q14);
-// with no topic word left (only cue words, or none countable) every result is kept.
-func Relevant(rs []Result, qs ...string) []Result {
+// topicWords are qs' countable words: at least minMatchRunes runes and no cue word.
+func topicWords(qs ...string) []string {
 	var ws []string
 	for _, q := range qs {
 		for _, w := range tokens(q) {
@@ -361,19 +360,33 @@ func Relevant(rs []Result, qs ...string) []Result {
 			}
 		}
 	}
+	return ws
+}
+
+// Matched is the topic words of qs that r's title or snippet matches, and how many topic words qs has.
+func Matched(r Result, qs ...string) (hit []string, topic int) {
+	ws := topicWords(qs...)
+	return matched(ws, tokens(r.Title+" "+r.Snippet)), len(ws)
+}
+
+// Relevant keeps the results whose title or snippet matches a topic word of qs (search-news-quality N6, Q13/Q14);
+// with no topic word left (only cue words, or none countable) every result is kept.
+func Relevant(rs []Result, qs ...string) []Result {
+	ws := topicWords(qs...)
 	if len(ws) == 0 {
 		return rs
 	}
 	var out []Result
 	for _, r := range rs {
-		if matches(ws, tokens(r.Title+" "+r.Snippet)) {
+		if len(matched(ws, tokens(r.Title+" "+r.Snippet))) > 0 {
 			out = append(out, r)
 		}
 	}
 	return out
 }
 
-func matches(ws, rws []string) bool {
+func matched(ws, rws []string) []string {
+	var hit []string
 	for _, w := range ws {
 		long := utf8.RuneCountInString(w) >= matchRunes
 		stem, head := w, w
@@ -382,11 +395,12 @@ func matches(ws, rws []string) bool {
 		}
 		for _, rw := range rws {
 			if (long && strings.Contains(rw, stem)) || strings.HasPrefix(rw, head) {
-				return true
+				hit = append(hit, w)
+				break
 			}
 		}
 	}
-	return false
+	return hit
 }
 
 // IsNews: the sentence asks for news or markets (search-news-quality N3). Bare "market"/"stock" are not cues

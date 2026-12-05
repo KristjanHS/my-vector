@@ -493,6 +493,16 @@ func TestFillRelevance(t *testing.T) {
 	bad, nBad := fakeSearch(t, 200, junk, 0)
 	good, nGood := fakeSearch(t, 200, onTopic, 0)
 
+	var kept []string
+	oldKept := keptf
+	t.Cleanup(func() { keptf = oldKept })
+	keptf = func(a ...any) { kept = append(kept, fmt.Sprint(a...)) }
+	t.Cleanup(func() {
+		if len(kept) == 0 || !strings.HasSuffix(kept[0], "eestipank.ee/1euro,kurss") {
+			t.Errorf("kept log %q, want the first kept hit with its matched words euro,kurss", kept)
+		}
+	})
+
 	chainConfig(t, "auto", bad, good)
 	if got := Fill("mis on euro kurss?", nil, lang.Estonian, prompt.Ollama, nil); !strings.Contains(got, "Euro vahetuskurss") || strings.Contains(got, "Vikitsitaadid") || *nBad != 1 || *nGood != 1 {
 		t.Errorf("chain: Fill = %q (%d junk, %d on-topic calls), want the next provider's hit alone", got, *nBad, *nGood)

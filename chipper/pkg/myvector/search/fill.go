@@ -20,6 +20,9 @@ var NewsTimeout = 5000 * time.Millisecond
 
 var logf = logger.Println
 
+// keptf logs one line per kept hit with its matched topic words.
+var keptf = logger.Println
+
 // weatherPlace is c.WeatherPlace up to any comma (Open-Meteo geocodes a bare name: "Tartu, Estonia" →
 // "Tartu"), else zone's city.
 func weatherPlace(c Config, zone *time.Location) string {
@@ -231,6 +234,10 @@ func lookOnce(ctx context.Context, st *State, p Provider, q Query, l string) ([]
 	if kept := Relevant(rs, words); len(kept) < len(rs) {
 		logf("myvector: search relevance", p.Name(), "dropped", len(rs)-len(kept), "of", len(rs))
 		rs = kept
+	}
+	for _, r := range rs {
+		hit, _ := Matched(r, words)
+		keptf("myvector: search kept", p.Name(), r.URL, strings.Join(hit, ","))
 	}
 	if len(rs) == 0 {
 		return nil, errNoResults

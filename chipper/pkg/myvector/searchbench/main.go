@@ -178,13 +178,55 @@ func median(ms []int64) int64 {
 	return ms[len(ms)/2]
 }
 
-// search1 is one provider call for ask as sq, with production's N6 gate on every arm but verbatim.
+// gate is the -gate candidate: "one" is production's N6 gate (any topic word), "two" asks two matched topic words
+// of an ask that has two, "half" asks half of them (rounded up), "topic" is "one" without the generic words.
+var gate, show = "one", false
+
+// generic word prefixes carry no topic ("mõjutavad", "eestis", "saa").
+var generic = []string{"mõju", "eesti", "saa", "affect", "estonia"}
+
+func topical(ws []string) []string {
+	return slices.DeleteFunc(slices.Clone(ws), func(w string) bool {
+		return slices.ContainsFunc(generic, func(p string) bool { return strings.HasPrefix(w, p) })
+	})
+}
+
+func need(topic int) int {
+	switch {
+	case gate == "two" && topic >= 2:
+		return 2
+	case gate == "half":
+		return (topic + 1) / 2
+	}
+	return 1
+}
+
+// gated keeps rs passing gate for ask; with -show it prints every result's verdict and matched words.
+func gated(name string, rs []search.Result, ask string) []search.Result {
+	var out []search.Result
+	for _, r := range rs {
+		hit, topic := search.Matched(r, gateWords(ask))
+		if gate == "topic" {
+			hit = topical(hit)
+		}
+		keep := topic == 0 || len(hit) >= need(topic)
+		if keep {
+			out = append(out, r)
+		}
+		if show {
+			fmt.Printf("  %s keep=%v %d/%d [%s] %s | %.60s\n", name, keep, len(hit), topic, strings.Join(hit, ","), r.URL, r.Title)
+		}
+	}
+	return out
+}
+
+// search1 is one provider call for ask as sq, with the gate on every arm but verbatim.
 func search1(p search.Provider, sq search.Query, ask string, a *arm) ([]search.Result, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	rs, err := p.Search(ctx, sq, lang.Estonian, search.SnippetsClaude)
 	if err == nil && a != nil && a.name != "verbatim" {
-		rs = search.Relevant(rs, gateWords(ask))
+		rs = gated(p.Name(), rs, ask)
 	}
 	return rs, err
 }
@@ -200,6 +242,9 @@ func bench(p search.Provider, st *search.State, key, model string, asks []string
 		sq := search.Query{Text: q}
 		if a != nil {
 			sq = a.q(q)
+		}
+		if show {
+			fmt.Printf("%s %s %q\n", p.Name(), r.arm, q)
 		}
 		if !st.Take(p.Name(), time.Now()) {
 			r.errors++
@@ -243,7 +288,13 @@ func main() {
 	model := flag.String("judge", "claude-haiku-5-5", "Claude judge model")
 	news := flag.Bool("news", false, "score the news asks per query arm (N9) instead of the general queries")
 	only := flag.String("arms", "", "with -news: comma-separated arm names to run (default all)")
+	flag.StringVar(&gate, "gate", gate, "with -news: relevance gate candidate one, two, half or topic")
+	flag.BoolVar(&show, "show", show, "with -news: print every result's gate verdict and matched words")
+	asks := flag.String("asks", "", "with -news: |-separated asks instead of the built-in news asks")
 	flag.Parse()
+	if *asks != "" {
+		newsAsks = strings.Split(*asks, "|")
+	}
 	lang.Path = func() string { return *config }
 	cfg, key := search.LoadConfig(), llm.Load().ClaudeKey
 	if key == "" {
