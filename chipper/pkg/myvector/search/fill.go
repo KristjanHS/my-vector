@@ -107,6 +107,11 @@ func HasResults(block, l string) bool {
 	return block != "" && block != Unavailable(l) && block != NotFound(l)
 }
 
+// WebResults: block is a web block (HasResults, not a WeatherBlock).
+func WebResults(block, l string) bool {
+	return HasResults(block, l) && !strings.HasPrefix(block, weatherHead)
+}
+
 // chain is c.Provider (when one is named) then DefaultOrder, deduplicated, keeping providers with a key / URL.
 func chain(c Config) []Provider {
 	var ps []Provider

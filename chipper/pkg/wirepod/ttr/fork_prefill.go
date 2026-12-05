@@ -17,23 +17,30 @@ import (
 // "Näiteks" (chainprobe -search, 10 replies per opener, 0 refusals either way).
 const forkNewsOpener = "Värskete uudiste järgi:"
 
+// forkWebOpener is the opener on any other OllamaEt ask with a web block (L1, live-convo-fixes 2026-12-05).
+const forkWebOpener = "Veebist leitu järgi:"
+
 // forkPrefill holds esn's opener for its ask, set by forkAIReq after the search and taken by forkLLMStream.
 var forkPrefill sync.Map // esn -> forkCannedReply{ask, opener}
 
-// forkPrefillSet gives an OllamaEt news ask with a web block (search.HasResults) its opener; any other ask clears esn's.
+// forkPrefillSet gives an OllamaEt ask with a web block (search.WebResults) its opener, the news one on a news ask;
+// any other ask clears esn's.
 func forkPrefillSet(esn, last, l, brain, block string, prev []string) {
-	if brain == prompt.OllamaEt && search.HasResults(block, l) && search.NewsAsk(last, prev, l) {
-		forkPrefill.Store(esn, forkCannedReply{last, forkNewsOpener})
+	if brain != prompt.OllamaEt || !search.WebResults(block, l) {
+		forkPrefill.Delete(esn)
 		return
 	}
-	forkPrefill.Delete(esn)
+	opener := forkWebOpener
+	if search.NewsAsk(last, prev, l) {
+		opener = forkNewsOpener
+	}
+	forkPrefill.Store(esn, forkCannedReply{last, opener})
 }
 
 // forkPrefillFor takes esn's opener when it was built for req's last message: req gains it as a trailing assistant
 // message (a copy; the caller's chat history keeps no prefill); the stream speaks only the continuation (forkCapStream).
-// The copy also drops the remembered chat between the system message and the ask: with an earlier news reply in it
-// apertus repeated that reply's wording for the new topic instead of reading the web block (3/3 asks, against 0/3
-// without the chat: chainprobe -search, 2026-12-05). A follow-up's topic rides in the block (search.followQuery).
+// The copy also drops the remembered chat between the system message and the ask: with an earlier reply in it apertus
+// repeated that reply's wording, or refused to search, instead of reading the web block (chainprobe -search, 2026-12-05). A follow-up's topic rides in the block (search.followQuery).
 func forkPrefillFor(req openai.ChatCompletionRequest, esn string) (openai.ChatCompletionRequest, string, bool) {
 	v, ok := forkPrefill.Load(esn)
 	if !ok {

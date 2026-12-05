@@ -87,8 +87,8 @@ func TestForkAIReqPrefill(t *testing.T) {
 	}
 }
 
-// A prefilled news turn is sent without the remembered chat: apertus copied an earlier news reply's wording instead of
-// reading the fresh web block (chainprobe -search replay, 2026-12-05); a turn without the opener keeps the chat.
+// A prefilled web turn is sent without the remembered chat: apertus copied an earlier reply's wording, or refused,
+// instead of reading the fresh web block (chainprobe -search replay, 2026-12-05); a turn without the opener keeps the chat.
 func TestForkPrefillDropsRememberedChat(t *testing.T) {
 	lang.UseForTest(t, lang.Estonian)
 	useKnowledge(t, "custom", ollamaEndpoint, "qwen3.5:4b")
@@ -99,15 +99,16 @@ func TestForkPrefillDropsRememberedChat(t *testing.T) {
 		{Role: openai.ChatMessageRoleUser, Content: "tiibade tootjate uudised"},
 		{Role: openai.ChatMessageRoleAssistant, Content: "Värskete uudiste järgi on tiibade tootjate uudised olulised."},
 	}}}
-	sent := usePrefillFakes(t, "Värsked veebitulemused:\n- err.ee, 10.11: Nvidia aktsia langes", "on langenud.")
+	web := "Värsked veebitulemused:\n- err.ee, 10.11: Nvidia aktsia langes"
 	for _, c := range []struct {
-		ask  string
-		want []string // roles sent
+		ask, block, opener string
+		want               []string // roles sent
 	}{
-		{"otsi uudiseid Nvidia aktsia kohta", []string{"system", "user", "assistant"}},
-		{"otsi Nvidia asutaja nime", []string{"system", "user", "assistant", "user"}},
+		{"otsi uudiseid Nvidia aktsia kohta", web, forkNewsOpener, []string{"system", "user", "assistant"}},
+		{"otsi Nvidia asutaja nime", web, forkWebOpener, []string{"system", "user", "assistant"}},
+		{"räägi nali", "", "", []string{"system", "user", "assistant", "user"}},
 	} {
-		*sent = nil
+		sent := usePrefillFakes(t, c.block, "on langenud.")
 		req := CreateAIReq(c.ask, "esn", false, false)
 		before := slices.Clone(req.Messages)
 		if _, err := forkLLMStream(nil, context.Background(), req, "esn"); err != nil {
@@ -116,8 +117,8 @@ func TestForkPrefillDropsRememberedChat(t *testing.T) {
 		if !slices.EqualFunc(before, req.Messages, func(a, b openai.ChatCompletionMessage) bool { return a.Role == b.Role && a.Content == b.Content }) {
 			t.Errorf("%q: the caller's request changed (the trim must work on a copy)", c.ask)
 		}
-		if m := (*sent)[0].Messages; len(c.want) == 3 && (len(m) != 3 || m[1].Content != c.ask || m[2].Content != forkNewsOpener) {
-			t.Errorf("%q: sent %+v, want the system message, this ask, the opener", c.ask, m[1:])
+		if m := (*sent)[0].Messages; c.opener != "" && (len(m) != 3 || m[1].Content != c.ask || m[2].Content != c.opener) {
+			t.Errorf("%q: sent %+v, want the system message, this ask, the opener %q", c.ask, m[1:], c.opener)
 		}
 		var roles []string
 		for _, m := range (*sent)[0].Messages {
@@ -126,7 +127,7 @@ func TestForkPrefillDropsRememberedChat(t *testing.T) {
 		if !slices.Equal(roles, c.want) {
 			t.Errorf("%q sent roles %v, want %v", c.ask, roles, c.want)
 		}
-		if m := (*sent)[0].Messages; m[0].Role != openai.ChatMessageRoleSystem || !strings.Contains(m[0].Content, "Nvidia aktsia langes") {
+		if m := (*sent)[0].Messages; c.block != "" && (m[0].Role != openai.ChatMessageRoleSystem || !strings.Contains(m[0].Content, "Nvidia aktsia langes")) {
 			t.Errorf("%q: the system message must keep the web block", c.ask)
 		}
 		if len(req.Messages) != 4 {
@@ -135,7 +136,7 @@ func TestForkPrefillDropsRememberedChat(t *testing.T) {
 	}
 }
 
-// No opener without a web block, for a non-news web ask, in en, or for another ask's stream.
+// No opener without a web block, for a weather block, in en, or for another ask's stream.
 func TestForkPrefillSkips(t *testing.T) {
 	lang.UseForTest(t, lang.Estonian)
 	useKnowledge(t, "custom", ollamaEndpoint, "qwen3.5:4b")
@@ -145,7 +146,7 @@ func TestForkPrefillSkips(t *testing.T) {
 		"no block":    {"", news},
 		"unavailable": {search.Unavailable(lang.Estonian), news},
 		"not found":   {search.NotFound(lang.Estonian), news},
-		"non-news":    {"Värsked veebitulemused:\n- rimi.ee: avatud 8–22", "millal Rimi lahti on?"},
+		"weather":     {"Live weather in Tallinn (Open-Meteo):\nNow: 3°C, overcast, wind 9 km/h.", "kui külm õues on?"},
 	} {
 		usePrefillFakes(t, c.block)
 		CreateAIReq(c.ask, "esn", false, false)
