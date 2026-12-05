@@ -276,6 +276,7 @@ var lexicon = map[string]string{
 	"finants": "finance", "majandus": "economy", "intress": "interest rates", "inflatsioon": "inflation",
 	"valuuta": "currency", "krüpto": "crypto", "elektri": "electricity", "ettevõt": "company", "tootja": "makers",
 	"mõjuta": "affecting", "ameerika": "US", "viimas": "latest", "värske": "latest", "valimis": "election",
+	"rahvaarv": "population",
 }
 
 const maxStemRunes = 5
@@ -350,11 +351,11 @@ const (
 	minMatchRunes = 3
 )
 
-// cueWord: a news, time or ask word with no topic in it ("tänased uudised", "news today"); it never counts as a
-// match (search-news-quality Q13).
+// cueWord: a news, time or ask word with no topic in it ("tänased uudised", "news today", "mis toimub"); it never
+// counts as a match (search-news-quality Q13).
 func cueWord(w string) bool {
 	for _, p := range []string{"uudis", "headline", "pealkir", "värsk", "viima", "täna", "eil", "nädal", "uusim",
-		"ülevaa", "kokkuvõt", "today", "tonight", "week", "recent", "breaking", "update", "latest"} {
+		"ülevaa", "kokkuvõt", "toimu", "today", "tonight", "week", "recent", "breaking", "update", "latest"} {
 		if strings.HasPrefix(w, p) {
 			return true
 		}
