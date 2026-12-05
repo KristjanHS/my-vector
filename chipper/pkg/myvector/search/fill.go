@@ -163,7 +163,7 @@ func Fill(sentence string, prev []string, l, brain string, zone *time.Location) 
 	case class == Weather:
 		block = attempt(ctx, class, "open-meteo", func() (string, error) { return weather(ctx, st, weatherPlace(c, zone), zone) })
 	case q.News:
-		block = Block(brain, race(ctx, class, st, chain(c), q, l, note))
+		block = Block(brain, race(ctx, class, st, chain(c), q, l, note), matchText(q, l))
 	default:
 		for _, p := range chain(c) {
 			if ctx.Err() != nil {
@@ -175,7 +175,7 @@ func Fill(sentence string, prev []string, l, brain string, zone *time.Location) 
 				if err != nil {
 					return "", note(err)
 				}
-				if b := Block(brain, rs); b != "" {
+				if b := Block(brain, rs, matchText(q, l)); b != "" {
 					return b, nil
 				}
 				return "", note(errNoResults)
@@ -214,16 +214,21 @@ func look(ctx context.Context, st *State, p Provider, q Query, l string) ([]Resu
 	return rs, err
 }
 
+// matchText is the text q's hits are matched against: either provider may answer an et ask in English.
+func matchText(q Query, l string) string {
+	if l == lang.Estonian {
+		return q.Text + " " + English(q.Text)
+	}
+	return q.Text
+}
+
 // lookOnce is one provider's search after its quota Take; SearXNG gets English(q) on an et-EE news ask (Q3). Results
 // sharing no stem with the query are dropped, and a set left empty is "no results" (search-news-quality N6).
 func lookOnce(ctx context.Context, st *State, p Provider, q Query, l string) ([]Result, error) {
 	if !st.Take(p.Name(), time.Now()) {
 		return nil, errCapped
 	}
-	words := q.Text
-	if l == lang.Estonian { // either provider may answer an et ask in English
-		words += " " + English(q.Text)
-	}
+	words := matchText(q, l)
 	if p.Name() == "searxng" && l == lang.Estonian && q.News {
 		q.Text = English(q.Text)
 	}

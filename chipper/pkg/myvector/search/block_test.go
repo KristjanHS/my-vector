@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/prompt"
 )
@@ -96,4 +97,30 @@ func pinClock(t *testing.T) {
 	time.Local = time.FixedZone("EET", 2*3600)
 	now = func() time.Time { return time.Date(2026, 11, 11, 12, 0, 0, 0, time.Local) }
 	t.Cleanup(func() { now, time.Local = oldNow, oldLocal })
+}
+
+// A snippet whose first ask-word match lies past the head cut is cut around the match; one inside it keeps the head (R5).
+func TestClipAt(t *testing.T) {
+	head := strings.Repeat("Riik Pealinn Rahvaarv ", 12)
+	far := head + "Eesti peaminister on Kristen Michal alates 2024. aastast ja valitsus " + strings.Repeat("jätkab tööd ", 20)
+	ws := topicWords("kes on Eesti peaminister?")
+	got := clipAt(far, runesOllama, ws)
+	if !strings.HasPrefix(got, "…") || !strings.Contains(got, "peaminister on Kristen Michal") || utf8.RuneCountInString(got) > runesOllama {
+		t.Errorf("clipAt(far) = %q (%d runes), want the match inside %d runes", got, utf8.RuneCountInString(got), runesOllama)
+	}
+	near := "Eesti peaminister on Kristen Michal. " + head + head
+	if got := clipAt(near, runesOllama, ws); got != clip(near, runesOllama) {
+		t.Errorf("clipAt(near) = %q, want the head cut", got)
+	}
+	if got := clipAt(far, runesOllama, nil); got != clip(far, runesOllama) {
+		t.Errorf("clipAt(no words) = %q, want the head cut", got)
+	}
+	end := head + head + "peaminister Michal."
+	if got := clipAt(end, runesOllama, ws); !strings.HasSuffix(got, "peaminister Michal.") || utf8.RuneCountInString(got) > runesOllama {
+		t.Errorf("clipAt(match at the end) = %q", got)
+	}
+	b := Block(prompt.OllamaEt, []Result{{URL: "https://a.ee/x", Snippet: far}}, "kes on Eesti peaminister?")
+	if !strings.Contains(b, "Kristen Michal") {
+		t.Errorf("Block = %q, want the snippet cut around the ask word", b)
+	}
 }
