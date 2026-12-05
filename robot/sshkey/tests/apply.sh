@@ -32,18 +32,9 @@ cat >"$tmp/bin/sshd" <<'EOF'
 #!/bin/sh
 printf '%s\n' "authorizedkeysfile .ssh/authorized_keys /etc/ssh/authorized_keys" "passwordauthentication ${FAKE_PW:-no}" "kbdinteractiveauthentication no"
 EOF
-cat >"$tmp/bin/mount" <<'EOF'
-#!/bin/sh
-echo "mount $*" >>"$ETC_ROOT/calls"
-case $* in *remount,rw*) m=rw ;; *) m=ro ;; esac
-echo "/dev/root / ext4 $m 0 0" >"$ETC_ROOT/proc/mounts"
-EOF
-cat >"$tmp/bin/setsid" <<'EOF'
-#!/bin/sh
-echo "setsid" >>"$ETC_ROOT/calls"
-exec "$@"
-EOF
 chmod +x "$tmp/bin/"*
+# shellcheck source=robot/lib/tests/fakemount.sh
+. "$robot/lib/tests/fakemount.sh"; fakemount_install "$tmp/bin"
 # shellcheck source=robot/lib/tests/fakeclock.sh
 . "$robot/lib/tests/fakeclock.sh"; fakeclock_install "$tmp/bin" # arm timers park until fakeclock_fire
 # env_file <key> [old]: a robot.env with ROBOT_KEY=<key>, ROBOT_KEY_OLD=<old> (default old); prints its path

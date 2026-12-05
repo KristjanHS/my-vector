@@ -42,18 +42,9 @@ case $1 in
 -t) exit "${FAKE_SSHD_T:-0}" ;;
 esac
 EOF
-cat >"$tmp/bin/mount" <<'EOF'
-#!/bin/sh
-echo "mount $*" >>"$ETC_ROOT/calls"
-case $* in *remount,rw*) m=rw ;; *) m=ro ;; esac
-echo "/dev/root / ext4 $m 0 0" >"$ETC_ROOT/proc/mounts"
-EOF
-cat >"$tmp/bin/setsid" <<'EOF'
-#!/bin/sh
-echo "setsid" >>"$ETC_ROOT/calls"
-exec "$@"
-EOF
 chmod +x "$tmp/bin/"*
+# shellcheck source=robot/lib/tests/fakemount.sh
+. "$robot/lib/tests/fakemount.sh"; fakemount_install "$tmp/bin"
 # shellcheck source=robot/lib/tests/fakeclock.sh
 . "$robot/lib/tests/fakeclock.sh"; fakeclock_install "$tmp/bin" # arm timers park until fakeclock_fire
 printf '%s\n' ROBOT_ESN=0 "ROBOT_IP=$ip" ROBOT_SERVER=x "ROBOT_KEY=$k/new" "ROBOT_KEY_OLD=$k/old" >"$tmp/robot.env"
