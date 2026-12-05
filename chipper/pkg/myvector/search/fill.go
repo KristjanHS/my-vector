@@ -165,25 +165,7 @@ func Fill(sentence string, prev []string, l, brain string, zone *time.Location) 
 	case q.News:
 		block = Block(brain, race(ctx, class, st, chain(c), q, l, note), matchText(q, l))
 	default:
-		for _, p := range chain(c) {
-			if ctx.Err() != nil {
-				logf("myvector: search", class.String(), p.Name(), "timeout", time.Since(start).Milliseconds())
-				break
-			}
-			block = attempt(ctx, class, p.Name(), func() (string, error) {
-				rs, err := look(ctx, st, p, q, l)
-				if err != nil {
-					return "", note(err)
-				}
-				if b := Block(brain, rs, matchText(q, l)); b != "" {
-					return b, nil
-				}
-				return "", note(errNoResults)
-			})
-			if block != "" {
-				break
-			}
-		}
+		block = firstBlock(ctx, class, st, chain(c), q, l, brain, start, note)
 	}
 	if block == "" && empty.Load() {
 		return NotFound(l)
@@ -195,6 +177,30 @@ func Fill(sentence string, prev []string, l, brain string, zone *time.Location) 
 		st.Put(class, key, block, time.Now())
 	}
 	return block
+}
+
+// firstBlock is the first non-empty block down ps, "" when none answered on topic or ctx ran out.
+func firstBlock(ctx context.Context, class Class, st *State, ps []Provider, q Query, l, brain string, start time.Time, note func(error) error) string {
+	for _, p := range ps {
+		if ctx.Err() != nil {
+			logf("myvector: search", class.String(), p.Name(), "timeout", time.Since(start).Milliseconds())
+			return ""
+		}
+		block := attempt(ctx, class, p.Name(), func() (string, error) {
+			rs, err := look(ctx, st, p, q, l)
+			if err != nil {
+				return "", note(err)
+			}
+			if b := Block(brain, rs, matchText(q, l)); b != "" {
+				return b, nil
+			}
+			return "", note(errNoResults)
+		})
+		if block != "" {
+			return block
+		}
+	}
+	return ""
 }
 
 var errNoResults = errors.New("no results")
