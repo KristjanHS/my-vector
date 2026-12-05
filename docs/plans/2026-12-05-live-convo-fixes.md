@@ -32,16 +32,16 @@ Not failures: 09:49 weather (intent served), 09:57 omelette milk question, 16:41
 
 | id | ruling | edit site |
 |---|---|---|
-| Q1 | build: voice toggle "pidev kuulamine sisse" keeps follow-up armed after every reply; "lõpeta" turns it off | follow-up decider, `fork_canned.go` |
+| Q1 | REOPENED (premise wrong: open-mic `listen.On`/`Off` "aktiivne kuulamine sees/välja" exists): re-ask — add "pidev kuulamine" phrases to `listen.On`/`Off`, or build the follow-up-always-on toggle | `myvector/listen/listen.go` or follow-up decider |
 | Q2 | build L9: "korda"/"mida sa ütlesid" → newest reply; "lõpuosa" → its last 2 sentences; no LLM call | `fork_canned.go` |
-| Q3 | read `myvectorMemory.json`, remove the fact via the store API | memory store |
+| Q3 | read: fact `fd8e2e10-0` evidence "…tegin kogu protsessi valitsuse keele" (a remark, not "riigikeel"); API POST is login-gated → [USER] remove `fd8e2e10-0` + diary `0090927c@2026-11-10` on the memory page; (b) guard: a remark about language is no preference | memory store, `memory/extract.go` prompt |
 | Q4 | one wake-word barge-in sound test at Stage 6 (quiet lock + `scan.sh`) | — |
 
 ## Stages (one commit each, red demo first, `make check` before finishing)
 
 1. L1 (largest win: 3 of 6 search asks failed this way), then replay L1's asks.
 2. L2a, L3, L4, L5, L6: routing table and test rows only.
-3. L8, then L7 after Q3.
+3. L8 (done, b6b968d); L7(b)(c) next.
 4. L13, L12, L10 (split and prompt).
 5. Replays: L2b, L11, L15; rule each.
 6. L9 (Q2), Q1 toggle, L14 sound test (Q4).
