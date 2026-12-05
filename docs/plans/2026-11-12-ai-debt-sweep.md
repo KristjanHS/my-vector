@@ -153,7 +153,7 @@ Not asked, so held at report-only: Python `test-smells`, `unused-knobs`, `ineffi
   - model unload: `unload` in `visionbench/main.go` and `forkUnload` in `chipper/pkg/wirepod/ttr/fork_prompt.go`,
     identical except for where the error is printed
 - Op: `move`. `probekit.Die(code, format, ...)`, `probekit.Median[T cmp.Ordered]` (copying),
-  `probekit.Sandbox(...)`. The unload goes to `llm.Unload(base, model) error` because `ttr` should not import
+  `probekit/sandbox.Sandbox(...)` (own package: it imports `vars`). The unload goes to `llm.Unload(base, model) error` because `ttr` should not import
   `probekit`; both callers print the error their own way.
 - Guard: count ratchet on same-name families. One Go test in `probekit` that parses `pkg/myvector/*/main.go`
   and fails if `die`, `median` or `copyFile` is declared outside `probekit`.

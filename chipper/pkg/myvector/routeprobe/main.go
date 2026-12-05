@@ -40,6 +40,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/llm"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/memory"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/probekit"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/probekit/sandbox"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/prompt"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/search"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
@@ -406,7 +407,7 @@ func meanOf(xs []int) (float64, bool) {
 func isolate() {
 	ttr.ForkProbeMute(func(_, text string) error { fmt.Println("say: " + text); return nil }) // no robot speech or stream port
 	var err error
-	if tmp, err = probekit.Sandbox("routeprobe"); err != nil {
+	if tmp, err = sandbox.Sandbox("routeprobe"); err != nil {
 		probekit.Die(2, "%v", err)
 	}
 }

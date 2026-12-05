@@ -31,6 +31,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/lang"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/llm"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/probekit"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/probekit/sandbox"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/prompt"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/search"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
@@ -238,7 +239,7 @@ func forget(esn string) {
 func isolate() {
 	ttr.ForkProbeMute(func(_, text string) error { return nil })
 	var err error
-	if tmp, err = probekit.Sandbox("chainprobe"); err != nil {
+	if tmp, err = sandbox.Sandbox("chainprobe"); err != nil {
 		probekit.Die(1, "%v", err)
 	}
 }
