@@ -78,10 +78,15 @@ func render(brain string, rs []Result, runes int) string {
 			if strings.TrimSpace(snippet) == "" {
 				snippet = r.Title
 			}
-			b.WriteString("\n-")
-		} else {
-			fmt.Fprintf(&b, "\n- %s", clip(r.Title, titleRunes))
+			// "allikas, kuupäev: tekst", no parentheses: the et model opened its reply with the "(host, date)" form.
+			b.WriteString("\n- ")
+			if src != "" {
+				b.WriteString(clip(src, titleRunes) + ": ")
+			}
+			b.WriteString(clip(snippet, runes))
+			continue
 		}
+		fmt.Fprintf(&b, "\n- %s", clip(r.Title, titleRunes))
 		if src != "" {
 			fmt.Fprintf(&b, " (%s)", clip(src, titleRunes))
 		}

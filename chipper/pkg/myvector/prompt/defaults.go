@@ -114,7 +114,7 @@ func SpeechBlock(brain string) string {
 func SearchWrap(brain string) string {
 	switch brain {
 	case OllamaEt:
-		return "Värsked veebitulemused (allikas, kuupäev), sageli inglise keeles: vasta nende põhjal 2–3 lausega, " +
+		return "Värsked veebitulemused, iga rea alguses allikas ja kuupäev, sageli inglise keeles: vasta nende põhjal 2–3 lausega, " +
 			"jutusta sisu oma sõnadega eesti keeles, nimeta allikas ja kuupäev. Ära loe ette ühtegi ingliskeelset lauset. " +
 			"Kui need ei vasta küsimusele, ütle, et ei leidnud sobivat vastust. Ära ütle, et sa ei saa otsida."
 	case Ollama:
