@@ -1,6 +1,6 @@
 # my-vector — AI-debt sweep 2026-11-12
 
-Status: OPEN. Census: `docs/plans/2026-11-12-ai-debt-sweep.census.json` @ `9a05cd3`; prior: none.
+Status: ✅ SHIPPED 2026-12-05. Census: `2026-11-12-ai-debt-sweep.census.json` (beside this file); prior: none.
 Execute with `/qimpag docs/plans/2026-11-12-ai-debt-sweep.md`.
 
 Line numbers for census rows are in the census JSON; sites below are named by file and symbol.
