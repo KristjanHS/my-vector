@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
@@ -76,7 +77,7 @@ func forecast(ctx context.Context, st *State, lat, lon float64) (Forecast, error
 	return FetchForecast(ctx, lat, lon)
 }
 
-// Unavailable is the W8 {search} block when no lookup worked.
+// Unavailable is the W8 {search} block when no provider answered.
 func Unavailable(l string) string {
 	reply := "English"
 	if l == lang.Estonian {
@@ -84,6 +85,23 @@ func Unavailable(l string) string {
 	}
 	return "Live lookup failed: no web or weather data right now. If the question needs live data, say briefly in " +
 		reply + " that you can't look it up right now; never guess current facts."
+}
+
+// NotFound is the {search} block when a provider answered and no hit was on the ask's topic (N6): a mis-heard
+// topic word, not an outage.
+func NotFound(l string) string {
+	reply := "English"
+	if l == lang.Estonian {
+		reply = "Estonian"
+	}
+	return "The web search worked but found nothing on this topic. Say briefly in " + reply + " that you found " +
+		"nothing about it, naming the topic as you heard it, and ask them to say it again; don't say the search is " +
+		"broken and never guess current facts."
+}
+
+// HasResults: block is a web or weather block, not "", Unavailable or NotFound.
+func HasResults(block, l string) bool {
+	return block != "" && block != Unavailable(l) && block != NotFound(l)
 }
 
 // chain is c.Provider (when one is named) then DefaultOrder, deduplicated, keeping providers with a key / URL.
@@ -131,11 +149,18 @@ func Fill(sentence string, prev []string, l, brain string, zone *time.Location) 
 	ctx, cancel := context.WithTimeout(context.Background(), d)
 	defer cancel()
 	var block string
+	var empty atomic.Bool // a provider answered with no on-topic hit
+	note := func(err error) error {
+		if errors.Is(err, errNoResults) {
+			empty.Store(true)
+		}
+		return err
+	}
 	switch {
 	case class == Weather:
 		block = attempt(ctx, class, "open-meteo", func() (string, error) { return weather(ctx, st, weatherPlace(c, zone), zone) })
 	case q.News:
-		block = Block(brain, race(ctx, class, st, chain(c), q, l))
+		block = Block(brain, race(ctx, class, st, chain(c), q, l, note))
 	default:
 		for _, p := range chain(c) {
 			if ctx.Err() != nil {
@@ -145,17 +170,20 @@ func Fill(sentence string, prev []string, l, brain string, zone *time.Location) 
 			block = attempt(ctx, class, p.Name(), func() (string, error) {
 				rs, err := look(ctx, st, p, q, l)
 				if err != nil {
-					return "", err
+					return "", note(err)
 				}
 				if b := Block(brain, rs); b != "" {
 					return b, nil
 				}
-				return "", errNoResults
+				return "", note(errNoResults)
 			})
 			if block != "" {
 				break
 			}
 		}
+	}
+	if block == "" && empty.Load() {
+		return NotFound(l)
 	}
 	if block == "" {
 		return Unavailable(l)
@@ -207,8 +235,8 @@ func lookOnce(ctx context.Context, st *State, p Provider, q Query, l string) ([]
 	return rs, nil
 }
 
-// race runs every provider at once until ctx ends and merges their results (Q4).
-func race(ctx context.Context, class Class, st *State, ps []Provider, q Query, l string) []Result {
+// race runs every provider at once until ctx ends and merges their results (Q4); note sees each lookup's error.
+func race(ctx context.Context, class Class, st *State, ps []Provider, q Query, l string, note func(error) error) []Result {
 	sets := make([][]Result, len(ps))
 	var wg sync.WaitGroup
 	for i, p := range ps {
@@ -218,7 +246,7 @@ func race(ctx context.Context, class Class, st *State, ps []Provider, q Query, l
 			attempt(ctx, class, p.Name(), func() (string, error) {
 				rs, err := look(ctx, st, p, q, l)
 				sets[i] = rs
-				return "ok", err
+				return "ok", note(err)
 			})
 		}(i, p)
 	}

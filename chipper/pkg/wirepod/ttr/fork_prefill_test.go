@@ -144,6 +144,7 @@ func TestForkPrefillSkips(t *testing.T) {
 	for name, c := range map[string]struct{ block, ask string }{
 		"no block":    {"", news},
 		"unavailable": {search.Unavailable(lang.Estonian), news},
+		"not found":   {search.NotFound(lang.Estonian), news},
 		"non-news":    {"Värsked veebitulemused:\n- rimi.ee: avatud 8–22", "millal Rimi lahti on?"},
 	} {
 		usePrefillFakes(t, c.block)

@@ -246,11 +246,11 @@ func TestFillChain(t *testing.T) {
 	}
 
 	chainConfig(t, "auto", bad, empty)
-	if got := Fill("latest news", nil, lang.English, prompt.Ollama, nil); got != Unavailable(lang.English) {
-		t.Errorf("all fail: Fill = %q", got)
+	if got := Fill("latest news", nil, lang.English, prompt.Ollama, nil); got != NotFound(lang.English) {
+		t.Errorf("one down, one empty: Fill = %q, want NotFound", got)
 	}
 	reset()
-	if got := Fill("latest news", nil, lang.English, prompt.Ollama, nil); got != Unavailable(lang.English) || *nBad != 1 {
+	if got := Fill("latest news", nil, lang.English, prompt.Ollama, nil); got != NotFound(lang.English) || *nBad != 1 {
 		t.Errorf("failure cached: Fill = %q after %d calls", got, *nBad)
 	}
 
@@ -445,7 +445,7 @@ func TestFillFollowUp(t *testing.T) {
 }
 
 // TestFillRelevance: a provider whose results share no stem with the ask counts as no results (search-news-quality
-// N6): the chain moves on, the news race merges only the on-topic set, and two off-topic sets are Unavailable.
+// N6): the chain moves on, the news race merges only the on-topic set, and two off-topic sets are NotFound.
 func TestFillRelevance(t *testing.T) {
 	const junk = `{"results":[{"title":"Räägime asjast","url":"https://youtube.com/1","content":"YouTube"},` +
 		`{"title":"Uudis – Vikitsitaadid","url":"https://wikiquote.org/1","content":"Uudis on teade."},` +
@@ -465,8 +465,21 @@ func TestFillRelevance(t *testing.T) {
 	}
 
 	chainConfig(t, "auto", bad, bad)
+	if got := Fill("mis on euro kurss?", nil, lang.Estonian, prompt.Ollama, nil); got != NotFound(lang.Estonian) {
+		t.Errorf("both off-topic: Fill = %q, want NotFound", got)
+	}
+	chainConfig(t, "auto", bad, bad)
+	if got := Fill(turn1, nil, lang.Estonian, prompt.Ollama, nil); got != NotFound(lang.Estonian) {
+		t.Errorf("news race, both off-topic: Fill = %q, want NotFound", got)
+	}
+	down, _ := fakeSearch(t, 500, "", 0)
+	chainConfig(t, "auto", down, bad)
+	if got := Fill("mis on euro kurss?", nil, lang.Estonian, prompt.Ollama, nil); got != NotFound(lang.Estonian) {
+		t.Errorf("one down, one off-topic: Fill = %q, want NotFound", got)
+	}
+	chainConfig(t, "auto", down, down)
 	if got := Fill("mis on euro kurss?", nil, lang.Estonian, prompt.Ollama, nil); got != Unavailable(lang.Estonian) {
-		t.Errorf("both off-topic: Fill = %q, want Unavailable", got)
+		t.Errorf("both down: Fill = %q, want Unavailable", got)
 	}
 
 	// Q14 + English words on an et ask: the English gold hit stays, the off-topic one goes

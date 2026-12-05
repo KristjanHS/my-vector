@@ -20,9 +20,9 @@ const forkNewsOpener = "Värskete uudiste järgi:"
 // forkPrefill holds esn's opener for its ask, set by forkAIReq after the search and taken by forkLLMStream.
 var forkPrefill sync.Map // esn -> forkCannedReply{ask, opener}
 
-// forkPrefillSet gives an OllamaEt news ask with a web block (not Unavailable) its opener; any other ask clears esn's.
+// forkPrefillSet gives an OllamaEt news ask with a web block (search.HasResults) its opener; any other ask clears esn's.
 func forkPrefillSet(esn, last, l, brain, block string, prev []string) {
-	if brain == prompt.OllamaEt && block != "" && block != search.Unavailable(l) && search.NewsAsk(last, prev, l) {
+	if brain == prompt.OllamaEt && search.HasResults(block, l) && search.NewsAsk(last, prev, l) {
 		forkPrefill.Store(esn, forkCannedReply{last, forkNewsOpener})
 		return
 	}
