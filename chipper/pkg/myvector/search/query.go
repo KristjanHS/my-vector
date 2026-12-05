@@ -24,6 +24,7 @@ var filler = []string{
 	"mida", "kus", "kes", "kuidas", "seoses", "teemal", "teemalisi", "teemalised", "teemaline", "kohta", "just",
 	"rääkisid", "räägitud", "praegu", "hetkel", "midagi", "infot", "informatsiooni", "otsin", "otsiks", "otsida",
 	"leia", "leida", "vaata", "järele", "uuri", "välja", "netist", "internetist", "veebist", "ütle", "räägi",
+	"otsing", "otsingu", "otsingut", "otsingus", "täiesti", "väga", "üsna", "päris", "lihtsalt", "kõige",
 	// en
 	"the", "a", "an", "of", "for", "about", "in", "to", "and", "or", "is", "are", "was", "what", "what's", "which",
 	"please", "can", "could", "would", "some", "any", "related", "regarding", "up", "out", "tell", "said", "say",
@@ -115,7 +116,8 @@ var ordinal = map[string]bool{"esimene": true, "esimese": true, "esimest": true,
 	"first": true, "second": true, "third": true}
 
 // trailing words may follow a pointer in a cue-less ask ("räägi sellest veel"); alone they point at nothing.
-var trailing = map[string]bool{"veel": true, "lähemalt": true, "täpsemalt": true, "rohkem": true, "more": true}
+var trailing = map[string]bool{"veel": true, "lähemalt": true, "täpsemalt": true, "rohkem": true, "more": true,
+	"uuesti": true, "again": true}
 
 func isNumeral(w string) bool {
 	return numeral[w] || ordinal[w] || strings.Trim(w, "0123456789") == ""
@@ -204,17 +206,23 @@ func rest(sentence string) []string {
 const maxOwn = 3
 
 // carried is the prev ask sentence takes its topic from, "" for none: the newest of at most two (newest first) that
-// Route sends to search for l (R7). A cue-less sentence must point (points) and never takes a Weather ask.
+// Route sends to search for l (R7). A cue-less sentence must point (points) and never takes a Weather ask; a cued one
+// whose only content word is absent from that ask is a new topic ("otsi, kas postkvantum.") and takes none (L2).
 func carried(sentence string, prev []string, l string) string {
 	cueless := Route(sentence, l) == None
 	if (cueless && !points(sentence)) || (!cueless && !refersBack(sentence)) {
 		return ""
 	}
+	own := content(sentence) // a new topic only when it is the whole ask: no pointer, no "number N"
+	newTopic := !cueless && len(own) == 1 && !pointer[own[0]] && !trailing[own[0]]
 	for i, p := range prev {
 		if i == 2 {
 			break
 		}
 		if c := Route(p, l); len(rest(p)) > 0 && c != None && !(cueless && c == Weather) {
+			if newTopic && !slices.Contains(tokens(p), own[0]) {
+				return ""
+			}
 			return p
 		}
 	}
@@ -321,20 +329,26 @@ var stems = func() []string {
 	return s
 }()
 
-// English maps each word through forms, then lexicon (words without either pass through), dropping repeats.
+func stemOf(w string) string {
+	for _, st := range stems {
+		if strings.HasPrefix(w, st) {
+			return st
+		}
+	}
+	return ""
+}
+
+// English maps each word through forms, then lexicon, then newsWord (words without either pass through), dropping repeats.
 func English(q string) string {
 	var out []string
 	for _, w := range strings.Fields(q) {
 		lw := strings.ToLower(w)
 		if en, ok := forms[lw]; ok {
 			w = en
-		} else {
-			for _, st := range stems {
-				if strings.HasPrefix(lw, st) {
-					w = lexicon[st]
-					break
-				}
-			}
+		} else if st := stemOf(lw); st != "" {
+			w = lexicon[st]
+		} else if newsWord(lw) {
+			w = "news"
 		}
 		if !slices.Contains(out, w) {
 			out = append(out, w)
@@ -360,7 +374,7 @@ func cueWord(w string) bool {
 			return true
 		}
 	}
-	return slices.Contains([]string{"news", "current", "top", "new", "uued", "uusi", "uut", "anna", "räägi", "ütle"}, w)
+	return newsWord(w) || slices.Contains([]string{"news", "current", "top", "new", "uued", "uusi", "uut", "anna", "räägi", "ütle"}, w)
 }
 
 // genericWord names no topic beside another topic word ("mõjutavad", "eestis", "saa"). "saa" is a form list: as a
@@ -436,12 +450,15 @@ func matched(ws, rws []string) []string {
 	return hit
 }
 
+// newsWord holds a news form anywhere: compounds ("majandusuudised") and STT's stray first letter ("kuudised", L4).
+func newsWord(w string) bool { return strings.Contains(w, "uudis") }
+
 // IsNews: the sentence asks for news or markets (search-news-quality N3). Bare "market"/"stock" are not cues
 // ("christmas market", "in stock"); the pair "stock market(s)" is.
 func IsNews(sentence string) bool {
 	toks := tokens(sentence)
 	for i, w := range toks {
-		if strings.Contains(w, "uudis") || slices.Contains([]string{"news", "headlines", "stocks"}, w) {
+		if newsWord(w) || slices.Contains([]string{"news", "headlines", "stocks"}, w) {
 			return true
 		}
 		if w == "stock" && i+1 < len(toks) && (toks[i+1] == "market" || toks[i+1] == "markets") {

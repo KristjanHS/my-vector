@@ -19,6 +19,8 @@ func TestKeywords(t *testing.T) {
 		"internet outage in estonia":      "internet outage estonia",
 		"can you google the nvidia price": "nvidia price",
 		"palun otsi Nvidia uudiseid":      "nvidia uudiseid",
+		"mis on tänase täiesti uudises?":  "tänase uudises",
+		"eesti majanduskriisi kohta, otsing on sul olemas, kasuta otsingu käsklusi.": "eesti majanduskriisi olemas kasuta käsklusi",
 	} {
 		if got := Keywords(in); got != want {
 			t.Errorf("Keywords(%q) = %q, want %q", in, got, want)
@@ -43,7 +45,7 @@ func TestEnglish(t *testing.T) {
 		// short stems are form lists: a longer word sharing the prefix passes through
 		"tänava": "tänava", "tänan": "tänan", "kursis": "kursis", "hindamine": "hindamine", "hinded": "hinded",
 		"hinnang": "hinnang", "turundus": "turundus",
-		"turul": "market", "hinnad": "price", "tänased": "today",
+		"turul": "market", "hinnad": "price", "tänased": "today", "kuudised": "news",
 	} {
 		if got := English(in); got != want {
 			t.Errorf("English(%q) = %q, want %q", in, got, want)
@@ -73,6 +75,7 @@ func TestIsNews(t *testing.T) {
 		"is the ps5 in stock at euronics":    false,
 		"latest stock market news":           true,
 		"how is the stock market doing":      true,
+		"mis kuudised täna on, eesti kohta?": true,
 	} {
 		if got := IsNews(s); got != want {
 			t.Errorf("IsNews(%q) = %v, want %v", s, got, want)
@@ -104,6 +107,10 @@ func TestFollowQuery(t *testing.T) {
 		{"google the phone number of Tallinn city hall", []string{incident}, ""},
 		{"search Lagarde number two", []string{"latest news about the European Central Bank interest rate decision"}, "latest news european central bank lagarde"},
 		{"otsi rohkem", []string{"otsi seda", incident}, "present news semiconductors financial rohkem"},
+		{"otsi, kas postkvantum.", []string{incident}, ""},
+		{"otsi.", []string{incident}, "present news semiconductors financial"},
+		{"otsi uuesti", []string{incident}, "present news semiconductors financial uuesti"},
+		{"otsi semiconductors", []string{incident}, "present news semiconductors financial"},
 	} {
 		q, topic := followQuery(c.sentence, c.prev, "et-EE")
 		if c.want == "" {
@@ -187,6 +194,8 @@ func TestRelevant(t *testing.T) {
 		{"turn-2 junk, topic query", "finantsuudis aktsiatur", junk, ""},
 		{"cue words only keep all", "uudis", junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
 		{"time words are cues", "tänased uudised today week viimane", junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
+		{"misheard news form is a cue (L4)", "kuudised", junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
+		{"intensifier dropped (L5)", Keywords("mis on tänase täiesti uudises?"), junk, "Räägime asjast|Uudis – Vikitsitaadid|ERR"},
 		{"inflected form starts its base", "lätis", []Result{{Title: "Läti valitsus"}, {Title: "Leedu"}}, "Läti valitsus"},
 		{"possessive dropped", "fed's", []Result{{Title: "Fed holds rates"}, {Title: "Feast"}}, "Fed holds rates"},
 		{"one off-topic result dropped", "semiconductor stocks news", semi, "Mitsui Chemicals acquires JSR|10 Stocks Analysts Just Upgraded"},

@@ -106,12 +106,14 @@ var tables = map[string]cues{
 				"vihmast", "vihmaga", "vihmasadu", "vihmasaju", "tuul", "tuult", "tuulega", "tuuline", "tuulist",
 				"tuuliseks", "tuulekiirus"},
 			prefix: []string{"ilmateat", "ilmaprognoos", "lumesadu", "lumesaju", "päikesepaiste"},
+			// not "kui soe": "kui soe tee on?"
+			phrases: words("kui külm", "mitu kraadi"),
 		},
 		weatherWeak: table{exact: []string{"soe", "sooja", "soojem", "soojaks", "külm", "külma", "külmem", "külmaks",
 			"palav", "palavat", "palavaks", "lumi", "lund", "lume", "sadama", "sadu", "kraad", "kraadi", "kraade",
 			"kraadid", "kraadini", "temperatuur", "temperatuuri", "prognoos", "prognoosi", "prognoosid"}},
 		weatherCtx: []string{"täna", "tänane", "homme", "homne", "ülehomme", "õues", "väljas", "õhtul", "hommikul",
-			"öösel", "päeval", "nädalavahetusel", "nädalavahetuseks"},
+			"öösel", "päeval", "nädalavahetusel", "nädalavahetuseks", "praegu", "praegult", "hetkel", "nüüd"},
 		live: table{
 			exact:  []string{"bitcoin", "bitcoini"},
 			prefix: []string{"uudis", "lahtiolek"},
@@ -128,7 +130,8 @@ var tables = map[string]cues{
 		},
 		recent: table{phrases: words("kes on", "kes oli", "mis * juhtus", "mis * toimub", "mis * toimus")},
 		command: table{
-			exact: []string{"otsi", "otsige", "guugelda", "googelda", "guugeldage", "googeldage"},
+			exact: []string{"otsi", "otsige", "guugelda", "googelda", "guugeldage", "googeldage", "otsing", "otsingu",
+				"otsingut", "otsingus"},
 			// "^ otsin * kohta" ("about"; "otsin prille" stays none) also fires on "kohta" = place ("otsin endale uut
 			// kohta"): an accepted false positive.
 			phrases: words("^ otsin * kohta", "vaata * järele", "uuri * välja", "leia * netist", "leia * internetist"),
@@ -195,7 +198,8 @@ func route(sentence, l string) Class {
 	switch {
 	case c.weather.has(toks) || etIlma(l, toks) || !self && c.weatherWeak.has(toks) && in(c.weatherCtx):
 		return Weather
-	case c.live.has(toks) || c.command.has(toks) || !self && c.liveWeak.has(toks):
+	case c.live.has(toks) || l == lang.Estonian && slices.ContainsFunc(toks, newsWord) || c.command.has(toks) ||
+		!self && c.liveWeak.has(toks):
 		return Live
 	case !self && c.recentAsk(toks):
 		return Recent
