@@ -56,7 +56,7 @@ type forkRecv interface {
 }
 
 // forkLLMStream is esn's canned reply as a one-chunk stream when it was built for req's ask, else c's LLM stream
-// (after esn's prefilled opener when one was built for req's ask, fork_prefill.go).
+// (continuing esn's unspoken prefilled opener when one was built for req's ask, fork_prefill.go).
 func forkLLMStream(c *openai.Client, ctx context.Context, req openai.ChatCompletionRequest, esn string) (forkRecv, error) {
 	if r, ok := forkCannedStreamFor(req, esn); ok {
 		logger.Println("myvector: weather template reply, no LLM")
@@ -69,7 +69,7 @@ func forkLLMStream(c *openai.Client, ctx context.Context, req openai.ChatComplet
 	}
 	if pre {
 		logger.Println("myvector: reply prefill", opener)
-		return &forkPrefixStream{s: s, text: opener}, nil
+		return &forkCapStream{s: s}, nil
 	}
 	return s, nil
 }

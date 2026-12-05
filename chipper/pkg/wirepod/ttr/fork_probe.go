@@ -119,7 +119,7 @@ func ForkProbeLLMFull(ctx context.Context, transcribedText, esn string) (ForkPro
 	res.Finish = string(resp.Choices[0].FinishReason)
 	res.RawAnswer = resp.Choices[0].Message.Content
 	if pre {
-		res.RawAnswer = forkJoinOpener(opener, res.RawAnswer)
+		res.RawAnswer = forkCapFirst(res.RawAnswer) // forkCapStream
 	}
 	res.Reasoning = resp.Choices[0].Message.ReasoningContent
 	var raw struct {

@@ -60,7 +60,7 @@ func TestForkAIReqPrefill(t *testing.T) {
 	lang.UseForTest(t, lang.Estonian)
 	useKnowledge(t, "custom", ollamaEndpoint, "qwen3.5:4b")
 	useBotClock(t, "Europe/Tallinn")
-	sent := usePrefillFakes(t, "Värsked veebitulemused (allikas, kuupäev):\n- (err.ee, 10.11): Nvidia aktsia langes", "", "on Nvidia aktsia langenud.", " Lõpp.")
+	sent := usePrefillFakes(t, "Värsked veebitulemused (allikas, kuupäev):\n- (err.ee, 10.11): Nvidia aktsia langes", "", " nvidia aktsia on langenud.", " Lõpp.")
 	ask := "otsi uudiseid Nvidia aktsia kohta"
 	req := CreateAIReq(ask, "esn", false, false)
 	n := len(req.Messages)
@@ -68,7 +68,7 @@ func TestForkAIReqPrefill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := spokenText(t, s), forkNewsOpener+" on Nvidia aktsia langenud. Lõpp."; got != want {
+	if got, want := spokenText(t, s), " Nvidia aktsia on langenud. Lõpp."; got != want {
 		t.Errorf("spoken %q, want %q", got, want)
 	}
 	if len(*sent) != 1 {
@@ -108,8 +108,15 @@ func TestForkPrefillDropsRememberedChat(t *testing.T) {
 	} {
 		*sent = nil
 		req := CreateAIReq(c.ask, "esn", false, false)
+		before := slices.Clone(req.Messages)
 		if _, err := forkLLMStream(nil, context.Background(), req, "esn"); err != nil {
 			t.Fatal(err)
+		}
+		if !slices.EqualFunc(before, req.Messages, func(a, b openai.ChatCompletionMessage) bool { return a.Role == b.Role && a.Content == b.Content }) {
+			t.Errorf("%q: the caller's request (what gets remembered) changed", c.ask)
+		}
+		if m := (*sent)[0].Messages; len(c.want) == 3 && (len(m) != 3 || m[1].Content != c.ask || m[2].Content != forkNewsOpener) {
+			t.Errorf("%q: sent %+v, want the system message, this ask, the opener", c.ask, m[1:])
 		}
 		var roles []string
 		for _, m := range (*sent)[0].Messages {
@@ -162,11 +169,15 @@ func TestForkPrefillSkips(t *testing.T) {
 }
 
 // A delta starting with punctuation or a space joins the opener without an added space.
-func TestForkPrefixStreamJoin(t *testing.T) {
-	for in, want := range map[string]string{"on hea.": "X on hea.", ", et hea.": "X, et hea.", " hea.": "X hea.", "„Postimees”": "X „Postimees”"} {
-		d := fakeDeltas{in}
-		if got := spokenText(t, &forkPrefixStream{s: &d, text: "X"}); got != want {
+func TestForkCapFirst(t *testing.T) {
+	for in, want := range map[string]string{"on hea.": "On hea.", " õhtul sajab.": " Õhtul sajab.", "Amazon plaanib": "Amazon plaanib",
+		"2026. aasta valimistel": "2026. aasta valimistel", "„postimees” kirjutab": "„postimees” kirjutab", "": "", " ": " "} {
+		if got := forkCapFirst(in); got != want {
 			t.Errorf("%q -> %q, want %q", in, got, want)
 		}
+	}
+	d := fakeDeltas{"", " ", "esimene.", " teine."}
+	if got, want := spokenText(t, &forkCapStream{s: &d}), " Esimene. teine."; got != want {
+		t.Errorf("stream %q, want %q: only the first letter of the reply is raised", got, want)
 	}
 }
