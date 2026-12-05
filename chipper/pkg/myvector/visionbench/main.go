@@ -16,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -122,14 +121,6 @@ func unload(base, model string) {
 	}
 }
 
-func median(ds []time.Duration) time.Duration {
-	if len(ds) == 0 {
-		return 0
-	}
-	sort.Slice(ds, func(i, j int) bool { return ds[i] < ds[j] })
-	return ds[len(ds)/2]
-}
-
 // armSystem is arm a's (et persona, B1) or b's (English persona + "Answer in Estonian", B2) system prompt.
 func armSystem(arm string) string {
 	brain := prompt.OllamaEt
@@ -189,7 +180,7 @@ func (r *result) add(i int, reply string, d time.Duration, err error, words []st
 }
 
 func (r *result) row(model, label string) {
-	fmt.Printf("%s | %s | %.0f | %d | %d\n", model, label, 100*r.sum/float64(len(r.got)), median(r.durs).Milliseconds(), r.errs)
+	fmt.Printf("%s | %s | %.0f | %d | %d\n", model, label, 100*r.sum/float64(len(r.got)), probekit.Median(r.durs).Milliseconds(), r.errs)
 }
 
 // photoRun asks model m about every photo with system sys in language l, scoring on l's words.
@@ -200,11 +191,6 @@ func photoRun(base, m, sys, l string, items []item, photos [][]byte) *result {
 		r.add(i, c.Reply, c.Dur, err, it.words(l))
 	}
 	return r
-}
-
-func die(msg string) {
-	fmt.Fprintln(os.Stderr, "visionbench: "+msg)
-	os.Exit(2)
 }
 
 func main() {
@@ -218,7 +204,7 @@ func main() {
 	langs := []string{lang.English, lang.Estonian}
 	if *langF != "" {
 		if _, ok := question[*langF]; !ok {
-			die("-lang: en-US or et-EE")
+			probekit.Die(2, "visionbench: %s", "-lang: en-US or et-EE")
 		}
 		langs = []string{*langF}
 	}
@@ -229,24 +215,24 @@ func main() {
 		case "a", "b", "c", "d":
 			arms = append(arms, a)
 		default:
-			die("-arms: any of a,b,c,d")
+			probekit.Die(2, "visionbench: %s", "-arms: any of a,b,c,d")
 		}
 	}
 	if len(arms) > 0 && *langF == lang.English {
-		die("-arms compares et-EE prompts; drop -lang en-US")
+		probekit.Die(2, "visionbench: %s", "-arms compares et-EE prompts; drop -lang en-US")
 	}
 	items, err := loadChecklist(*dir)
 	if err != nil {
-		die(err.Error())
+		probekit.Die(2, "visionbench: %s", err.Error())
 	}
 	photos := make([][]byte, len(items))
 	for i, it := range items {
 		if photos[i], err = os.ReadFile(filepath.Join(*dir, it.Photo)); err != nil {
-			die(err.Error())
+			probekit.Die(2, "visionbench: %s", err.Error())
 		}
 	}
 	if _, err := os.Stat(*cfgPath); err != nil {
-		die("-config: " + err.Error()) // llm.Load would silently fall back to DefaultOllamaURL
+		probekit.Die(2, "visionbench: %s", "-config: "+err.Error()) // llm.Load would silently fall back to DefaultOllamaURL
 	}
 	lang.Path = func() string { return *cfgPath }
 	cfg := llm.Load()
@@ -259,7 +245,7 @@ func main() {
 		}
 	}
 	if len(ms) == 0 {
-		die("-models: at least one model")
+		probekit.Die(2, "visionbench: %s", "-models: at least one model")
 	}
 	if len(arms) > 0 {
 		runArms(cfg, base, ms, arms, items, photos, *show)
@@ -298,7 +284,7 @@ func runArms(cfg llm.Config, base string, ms, arms []string, items []item, photo
 	if twoHop {
 		var ok bool
 		if brain, ok = llm.Resolve(cfg, lang.Estonian, llm.KG{}); !ok {
-			die("-arms c/d: no saved et-EE brain profile")
+			probekit.Die(2, "visionbench: %s", "-arms c/d: no saved et-EE brain profile")
 		}
 		fmt.Println("relay brain " + brain.Provider + " " + brain.Model)
 	}

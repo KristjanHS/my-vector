@@ -14,7 +14,6 @@ import (
 	"io"
 	"os"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -22,6 +21,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/lang"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/listen"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/llm"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/probekit"
 )
 
 // FollowUpLine is arm F's addition to listen.Prompt.
@@ -225,7 +225,7 @@ func main() {
 				fmt.Printf("  %s %s want=%-5s %-60q → %q %v\n", a.name, tag, it.want, it.text, got, err)
 			}
 		}
-		med := median(ms)
+		med := probekit.Median(ms)
 		p := pass(skipOK, nSkip, speakOK, nSpeak)
 		fmt.Printf("arm %s  skip %d/%d  speak %d/%d  median %d ms  pass=%v\n", a.name, skipOK, nSkip, speakOK, nSpeak, med.Milliseconds(), p)
 		if p && winner == "" {
@@ -237,13 +237,4 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Println("winner:", winner)
-}
-
-func median(ms []time.Duration) time.Duration {
-	if len(ms) == 0 {
-		return 0
-	}
-	s := append([]time.Duration(nil), ms...)
-	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	return s[len(s)/2]
 }

@@ -170,14 +170,6 @@ func pick(rows []row) (string, bool) {
 	return ok[0].name, true
 }
 
-func median(ms []int64) int64 {
-	if len(ms) == 0 {
-		return 0
-	}
-	sort.Slice(ms, func(i, j int) bool { return ms[i] < ms[j] })
-	return ms[len(ms)/2]
-}
-
 // gate is the -gate candidate: "one" is production's N6 gate (any topic word), "two" asks two matched topic words
 // of an ask that has two, "half" asks half of them (rounded up).
 var gate, show = "one", false
@@ -266,7 +258,7 @@ func bench(p search.Provider, st *search.State, key, model string, asks []string
 		r.et += float64(s.ET) / float64(len(asks))
 		r.dated += float64(s.Dated) / float64(len(asks))
 	}
-	r.medianMS = median(ms)
+	r.medianMS = probekit.Median(ms)
 	return r
 }
 

@@ -192,11 +192,6 @@ func better(a, b verdict) bool {
 	return a.med < b.med
 }
 
-func die(msg string) {
-	fmt.Fprintln(os.Stderr, msg)
-	os.Exit(2)
-}
-
 func main() {
 	cfgPath := flag.String("config", "../secrets/server/myvectorConfig.json", "myvectorConfig.json to read the LLM profiles from")
 	alt := flag.Bool("alt", true, "also report gemma4:e4b-it-qat (en+et) and llm.DefaultETModel (et)")
@@ -211,14 +206,14 @@ func main() {
 	flag.Parse()
 	levels, err := probekit.ParseThink(*thinkF)
 	if err != nil {
-		die(err.Error())
+		probekit.Die(2, "%s", err.Error())
 	}
 	think := probekit.Arms(levels, *budget)
 	multi := len(think) > 1
 	langs := []string{lang.English, lang.Estonian}
 	if *langF != "" {
 		if !contains(langs, *langF) {
-			die("-lang: en-US or et-EE")
+			probekit.Die(2, "%s", "-lang: en-US or et-EE")
 		}
 		langs = []string{*langF}
 	}
@@ -226,7 +221,7 @@ func main() {
 	for _, name := range list(*setF, "-set") {
 		s, ok := sets[name]
 		if !ok {
-			die("-set: dev, holdout or confirm, comma-separated")
+			probekit.Die(2, "%s", "-set: dev, holdout or confirm, comma-separated")
 		}
 		for _, x := range s {
 			if contains(langs, x.l) {
@@ -235,7 +230,7 @@ func main() {
 		}
 	}
 	if len(snippets) == 0 {
-		die("no snippets for this -set and -lang")
+		probekit.Die(2, "%s", "no snippets for this -set and -lang")
 	}
 	lang.Path = func() string { return *cfgPath }
 	c := llm.Load()
@@ -385,7 +380,7 @@ func main() {
 				fmt.Println()
 				fmt.Println("    " + probekit.Summarize(calls[k]).Line(th.Label(tg.t.Model)))
 				if err := probekit.Dump(*dump, "listen "+a.name+" "+tg.t.Model+" "+th.Label(tg.t.Model), calls[k]); err != nil {
-					die("-think-dump: " + err.Error())
+					probekit.Die(2, "%s", "-think-dump: "+err.Error())
 				}
 				if tg.group >= 0 {
 					gms[tg.group][k] = append(gms[tg.group][k], ms[k]...)
@@ -432,7 +427,7 @@ func main() {
 		}
 	}
 	if !ran {
-		die("-arm: prompt 1, prompt 2 or prompt 2 et")
+		probekit.Die(2, "%s", "-arm: prompt 1, prompt 2 or prompt 2 et")
 	}
 	if best == nil {
 		fmt.Println("winner: none")
@@ -456,7 +451,7 @@ func list(s, flagName string) []string {
 	for _, x := range strings.Split(s, ",") {
 		x = strings.TrimSpace(x)
 		if x == "" || contains(out, x) {
-			die(flagName + ": empty or repeated entry")
+			probekit.Die(2, "%s", flagName+": empty or repeated entry")
 		}
 		out = append(out, x)
 	}

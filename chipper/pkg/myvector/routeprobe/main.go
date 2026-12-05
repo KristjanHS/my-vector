@@ -57,7 +57,7 @@ func (s *stream) Send(r *pb.IntentGraphResponse) error { s.sent = append(s.sent,
 
 var voices = map[string]string{"en-US": "af_bella", "et-EE": "mari"}
 
-// tmp holds the copies of the files vars.Init and the handlers would write; cleanup removes it (die calls it too).
+// tmp holds the copies of the files vars.Init and the handlers would write; cleanup removes it (probekit.Die calls it too).
 var tmp string
 
 func cleanup() {
@@ -67,6 +67,7 @@ func cleanup() {
 }
 
 func main() {
+	probekit.AtExit = cleanup
 	l := flag.String("lang", "", "en-US or et-EE (default: the saved language)")
 	audio := flag.Bool("audio", false, "route the TTS→STT round trip of the text")
 	ask := flag.Bool("llm", false, "ask the LLM when no intent matches")
@@ -107,7 +108,7 @@ func main() {
 		vars.CustomIntents, vars.CustomIntentsExist = nil, false
 	}
 	if *l != "" && !lang.Valid(*l) {
-		die(2, "lang: one of %v", lang.Supported)
+		probekit.Die(2, "lang: one of %v", lang.Supported)
 	}
 	if *l == "" {
 		*l = lang.Current()
@@ -122,7 +123,7 @@ func main() {
 	}
 	if *pluginFile != "" {
 		if err := loadPlugin(*pluginFile); err != nil {
-			die(2, "plugin: %v", err)
+			probekit.Die(2, "plugin: %v", err)
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -131,7 +132,7 @@ func main() {
 	if *audio {
 		var err error
 		if text, err = roundTrip(ctx, *tts, *stt, cur, text); err != nil {
-			die(1, "audio: %v", err)
+			probekit.Die(1, "audio: %v", err)
 		}
 		fmt.Println("stt: " + text)
 	}
@@ -167,7 +168,7 @@ func main() {
 		fmt.Println("llm-target: " + target)
 	}
 	if err != nil {
-		die(1, "llm: %v", err)
+		probekit.Die(1, "llm: %v", err)
 	}
 	fmt.Println("llm: " + strings.Join(strings.Fields(a), " "))
 }
@@ -205,25 +206,25 @@ func runSet(r setRun) {
 	for _, name := range strings.Split(r.set, ",") {
 		s, ok := chatSets[strings.TrimSpace(name)]
 		if !ok {
-			die(2, "set: dev, holdout, leakdev, leakholdout or a comma list")
+			probekit.Die(2, "set: dev, holdout, leakdev, leakholdout or a comma list")
 		}
 		asks = append(asks, s...)
 	}
 	levels, err := probekit.ParseThink(r.think)
 	if err != nil {
-		die(2, "%v", err)
+		probekit.Die(2, "%v", err)
 	}
 	pas, err := parsePrompt(r.prompt)
 	if err != nil {
-		die(2, "%v", err)
+		probekit.Die(2, "%v", err)
 	}
 	if r.reps < 1 || r.n < 0 {
-		die(2, "reps: at least 1; n: at least 0")
+		probekit.Die(2, "reps: at least 1; n: at least 0")
 	}
 	var arms []runArm
 	for _, t := range probekit.Arms(levels, r.budget) {
 		if t.Level != llm.None && slices.ContainsFunc(pas, func(p promptArm) bool { return p.sampling != nil }) {
-			die(2, "prompt: a sampling arm (S) runs with -think none only; a thinking row sends its own sampling")
+			probekit.Die(2, "prompt: a sampling arm (S) runs with -think none only; a thinking row sends its own sampling")
 		}
 		for _, p := range pas {
 			arms = append(arms, runArm{think: t, prompt: p, tagged: r.prompt != ""})
@@ -232,7 +233,7 @@ func runSet(r setRun) {
 	langs := []string{"en-US", "et-EE"}
 	if r.lang != "" {
 		if !lang.Valid(r.lang) {
-			die(2, "lang: one of %v", lang.Supported)
+			probekit.Die(2, "lang: one of %v", lang.Supported)
 		}
 		langs = []string{r.lang}
 	}
@@ -240,20 +241,20 @@ func runSet(r setRun) {
 	sc := search.LoadConfig()
 	sc.Provider = "off" // no Tavily quota, no search variance (T16)
 	if err := search.Save(sc); err != nil {
-		die(2, "search off: %v", err)
+		probekit.Die(2, "search off: %v", err)
 	}
 	vars.Init()
 	vars.CustomIntents, vars.CustomIntentsExist = nil, false
 	mem, err := memory.Read()
 	if err != nil {
-		die(2, "memory: %v", err)
+		probekit.Die(2, "memory: %v", err)
 	}
 	pbase, err := readBase(profileTokens(prompt.Load().About, mem))
 	if err == nil {
 		err = pbase.check(pas)
 	}
 	if err != nil {
-		die(2, "prompt: %v", err)
+		probekit.Die(2, "prompt: %v", err)
 	}
 	fmt.Printf("profile tokens: %d\n", len(pbase.tokens))
 	key := llm.Load().ClaudeKey
@@ -279,7 +280,7 @@ func runSet(r setRun) {
 		use(pbase, arms[0], la[0])
 		w, err := callLLM(la[0].Text, esn) // warm-up, discarded
 		if err != nil && w.Target == "" {
-			die(1, "llm: %v", err)
+			probekit.Die(1, "llm: %v", err)
 		} else if err != nil {
 			fmt.Fprintf(os.Stderr, "warm-up: %v\n", err)
 		}
@@ -346,7 +347,7 @@ func runSet(r setRun) {
 		}
 		for _, ar := range runs {
 			if err := probekit.Dump(r.dump, "chat "+l+" "+model+" "+ar.arm.Label(model), ar.calls); err != nil {
-				die(1, "-think-dump: %v", err)
+				probekit.Die(1, "-think-dump: %v", err)
 			}
 			s := probekit.Summarize(ar.calls)
 			mean, dj, dp := "-", "-", "-"
@@ -373,7 +374,7 @@ func use(pbase promptBase, arm runArm, a ask) {
 		return t.Thinking(model, p), p == llm.PathChat
 	}
 	if err := pbase.apply(arm.prompt, a); err != nil {
-		die(2, "%v", err)
+		probekit.Die(2, "%v", err)
 	}
 }
 
@@ -404,50 +405,9 @@ func meanOf(xs []int) (float64, bool) {
 // vars.ReadConfig rewrites apiConfig.json and, when env STT_SERVICE differs from it, blanks STT.provider; the copy takes that.
 func isolate() {
 	ttr.ForkProbeMute(func(_, text string) error { fmt.Println("say: " + text); return nil }) // no robot speech or stream port
-	src := vars.ApiConfigPath
-	b, err := os.ReadFile(src)
-	if err != nil {
-		die(2, "%v (run from chipper/)", err)
-	}
-	var c struct {
-		STT struct {
-			Service string `json:"provider"`
-		} `json:"STT"`
-	}
-	if err := json.Unmarshal(b, &c); err != nil {
-		die(2, "%s: %v", src, err)
-	}
-	if os.Getenv("STT_SERVICE") == "" { // as start.sh exports it from source.sh: the file's own provider
-		os.Setenv("STT_SERVICE", c.STT.Service)
-	}
-	if tmp, err = os.MkdirTemp("", "routeprobe"); err != nil {
-		die(2, "%v", err)
-	}
-	os.Setenv("MYVECTOR_QUIET_FILE", filepath.Join(tmp, "quiet-until")) // a probed "shut up" never locks the real robot
-	os.Setenv("MYVECTOR_NAP", "off")
-	promptSrc, memSrc := prompt.Path(), memory.Path()
-	langSrc := lang.Path() // beside apiConfig.json (vars/fork_lang.go); follows ApiConfigPath to the copy below
-	vars.ApiConfigPath = filepath.Join(tmp, "apiConfig.json")
-	copyFile(src, vars.ApiConfigPath, true)
-	copyFile(langSrc, lang.Path(), false)
-	copyFile(promptSrc, prompt.Path(), false)
-	copyFile(memSrc, memory.Path(), false) // probed turns capture into tmp, never the real episode log
-	j := filepath.Join(tmp, "jdocs.json")
-	copyFile(vars.JdocsPath, j, false)
-	vars.JdocsPath = j
-}
-
-// copyFile copies src to dst (0600: the copies hold keys); a missing src is fatal only when must.
-func copyFile(src, dst string, must bool) {
-	b, err := os.ReadFile(src)
-	if errors.Is(err, os.ErrNotExist) && !must {
-		return
-	}
-	if err != nil {
-		die(2, "%v", err)
-	}
-	if err := os.WriteFile(dst, b, 0o600); err != nil {
-		die(2, "%v", err)
+	var err error
+	if tmp, err = probekit.Sandbox("routeprobe"); err != nil {
+		probekit.Die(2, "%v", err)
 	}
 }
 
@@ -456,18 +416,18 @@ func override(l, brain string) {
 	m := map[string]any{}
 	b, err := os.ReadFile(lang.Path())
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		die(2, "%v", err)
+		probekit.Die(2, "%v", err)
 	}
 	if err == nil {
 		if err := json.Unmarshal(b, &m); err != nil {
-			die(2, "%s: %v", lang.Path(), err)
+			probekit.Die(2, "%s: %v", lang.Path(), err)
 		}
 	}
 	m["lang"] = l
 	if brain != "" {
 		p, model, ok := strings.Cut(brain, ":")
 		if !ok {
-			die(2, "brain: provider:model")
+			probekit.Die(2, "brain: provider:model")
 		}
 		profiles, _ := m["llm"].(map[string]any)
 		if profiles == nil {
@@ -479,11 +439,11 @@ func override(l, brain string) {
 	b, _ = json.Marshal(m)
 	dir, err := os.MkdirTemp(tmp, "override") // a new Path: lang caches Current per Path
 	if err != nil {
-		die(2, "%v", err)
+		probekit.Die(2, "%v", err)
 	}
 	p := filepath.Join(dir, "myvectorConfig.json")
 	if err := os.WriteFile(p, b, 0o600); err != nil {
-		die(2, "%v", err)
+		probekit.Die(2, "%v", err)
 	}
 	lang.Path = func() string { return p }
 }
@@ -559,10 +519,4 @@ func params(p map[string]string) string {
 	}
 	b, _ := json.Marshal(p)
 	return string(b)
-}
-
-func die(code int, f string, a ...any) {
-	fmt.Fprintf(os.Stderr, f+"\n", a...)
-	cleanup()
-	os.Exit(code)
 }
