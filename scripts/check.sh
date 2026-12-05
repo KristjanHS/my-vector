@@ -21,7 +21,7 @@ wt_tree() {
 # stamp_key <tree>: the tree plus what the checks read from outside it (toolchain, venvs, userns, the victor clone).
 stamp_key() {
   local lay
-  { echo "$1"; go version || echo "no go"; { g++ --version || echo "no g++"; } | head -1; { shellcheck --version || echo "no shellcheck"; } | head -2; unshare -rn true && echo userns
+  { echo "$1"; go version || echo "no go"; { g++ --version || echo "no g++"; } | head -1; { shellcheck --version || echo "no shellcheck"; } | head -2; staticcheck -version || "$(go env GOPATH)/bin/staticcheck" -version || echo "no staticcheck"; unshare -rn true && echo userns
     for py in "$tts_py" "$stt_py"; do [[ -x $py ]] && "$py" --version && stat -c %Y "${py%/bin/python}"/lib/python*/site-packages || echo "no $py"; done
     echo "${VICTOR_SRC:-}"; git -C "${VICTOR_SRC:-$main/robot/work/wire-os-victor}" rev-parse HEAD || echo "no clone"
     mapfile -t lay < <(settings_layers --no-defaults); cat "${lay[@]}" || true # live nft -c input; an absent layer is fine
@@ -83,6 +83,7 @@ opt wirepod-auth "$dir"/scripts/tests/wirepod-auth.sh
 opt gofmt "$dir"/scripts/tests/gofmt.sh "$repo" "${head[@]}" ${head[0]:+"$dir"}
 opt gofmt-host "$dir"/scripts/tests/gofmt-host.sh
 opt shellcheck "$dir"/scripts/tests/shellcheck.sh "${shfiles[@]}"
+opt golint "$dir"/scripts/tests/golint.sh "$dir"
 job go-sdkapp sh -c 'cd "$1/chipper" && go vet ./pkg/wirepod/sdkapp/ && go test -run Fork ./pkg/wirepod/sdkapp/' sh "$dir"
 if [[ -d $dir/chipper/pkg/myvector ]]; then job go-myvector gotest ./pkg/myvector/...; fi
 if [[ -f $dir/chipper/pkg/vars/fork_intents_test.go ]]; then job go-vars gotest -run Fork ./pkg/vars/; fi

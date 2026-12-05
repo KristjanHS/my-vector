@@ -140,13 +140,10 @@ Not asked, so held at report-only: Python `test-smells`, `unused-knobs`, `ineffi
 
 - Sites: `chipper/pkg/myvector/memory/profile.go` (ST1016: one method uses receiver `s`, 16 others use `st`).
 - Op: rename the receiver.
-- Guard: extend the Go jobs in `scripts/check.sh`: `go vet ./pkg/myvector/...` and the packages holding
-  `fork_*.go`, then `go run honnef.co/go/tools/cmd/staticcheck@2024.1.1` (the last release that builds with the
-  repo's go 1.22) with checks `all,-ST1000,-ST1003,-ST1005,-ST1020,-ST1021,-ST1022`. Keep only output lines
-  matching `pkg/myvector/|/fork_[^/]*\.go` so the 26 upstream rows never fail the gate.
+- Guard: `scripts/tests/golint.sh` (`opt golint`): `go vet` on `./pkg/myvector/...` and the packages holding
+  `fork_*.go`, then the installed `staticcheck` 2024.1.1 with checks `all,-ST1000,-ST1003,-ST1005,-ST1020,-ST1021,-ST1022`;
+  only rows matching `pkg/myvector/|/fork_[^/]*\.go` fail. SKIP without the binary (`go run …@` cannot run offline).
 - Gate: autofix gate. Must-fail: seed an unused function in a `fork_*.go` file.
-- Check first: staticcheck needs the module cache on first run. Confirm `make ship`'s `--head` archive copy
-  can run it offline, else give the job the same SKIP rule as 2.1.
 
 ## Stage 3 — duplication (tier 6)
 
