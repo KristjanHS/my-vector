@@ -65,6 +65,15 @@ unit) # [NEWBIN=1]: unit per D5, enabled, running; prints state=<BackendState>
   if pidof tailscaled >/dev/null && ! systemctl is-active -q myvector-tailscaled; then
     echo "FAIL: a tailscaled runs outside myvector-tailscaled (hand-run spike?): stop it first"; exit 1
   fi
+  # connmand downs every unfiltered running interface when it (re)starts, and tailscaled never raises tailscale0 again (1e80500).
+  # Effective from connman's next start; restarting it here would cut a wifi ssh session.
+  etc_put /etc/systemd/system/connman.service.d/myvector-tailscale.conf "[Service]
+ExecStart=
+ExecStart=/usr/sbin/connmand -n -I tailscale0"
+  if [ -n "$ETC_CHANGED" ]; then
+    etc_rw; systemctl daemon-reload; etc_ro; ETC_CHANGED=
+    echo "tailscale: connman ignores tailscale0 from its next start"
+  fi
   etc_put $unit "$text"
   if [ -n "$ETC_CHANGED" ] || ! systemctl is-enabled -q myvector-tailscaled 2>/dev/null; then
     etc_rw; systemctl daemon-reload; systemctl enable myvector-tailscaled 2>/dev/null; etc_ro

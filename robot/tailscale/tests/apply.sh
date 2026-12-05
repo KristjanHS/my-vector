@@ -9,7 +9,8 @@ main=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-d
 tmp=$(mktemp -d "$main/robot/work/tailscale-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 die() { echo "FAIL: tailscale apply test: $*" >&2; exit 1; }
-unit=etc/systemd/system/myvector-tailscaled.service
+unit=etc/systemd/system/myvector-tailscaled.service dropin=etc/systemd/system/connman.service.d/myvector-tailscale.conf
+dropin_text=$'[Service]\nExecStart=\nExecStart=/usr/sbin/connmand -n -I tailscale0'
 mkdir -p "$tmp/bin" "$tmp/work" "$tmp/empty"
 cat >"$tmp/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
@@ -82,6 +83,7 @@ for l in 'After=network-pre.target myvector-netguard.service' 'RequiresMountsFor
   'ExecStart=/data/myvector/tailscale/tailscaled --statedir=/data/myvector/tailscale/state/ --socket=/run/tailscale/tailscaled.sock --port=41641 --tun=tailscale0'; do
   grep -qxF -- "$l" "$r/$unit" || die "unit lacks [$l]: $(cat "$r/$unit")"
 done
+[[ $(cat "$r/$dropin" 2>/dev/null) == "$dropin_text" ]] || die "connman drop-in: [$(cat "$r/$dropin" 2>/dev/null)]"
 cmp -s "$r/data/myvector/tailscale/tailscaled" "$tmp/work/tailscaled" && [[ -e $r/enabled && -e $r/active ]] || die "no key: binaries, enable or start missing"
 
 r=$(fresh key)
@@ -90,7 +92,7 @@ out=$(run "$r" "$tmp/authkey") || die "key: $out"
 [[ ! -e $r/run/myvector/tailscale-authkey ]] || die "key copy left in /run"
 ! grep -qF "$key" "$r/argv" || die "the key value reached ssh argv"
 grep -q -- '--hostname=vector --advertise-tags=tag:vector --accept-dns=false --netfilter-mode=off' "$r/calls" || die "up flags: $(grep '^up' "$r/calls")"
-want='ssh raw|ssh raw|systemctl daemon-reload|systemctl enable|systemctl start|ssh raw|ssh up|up'
+want='ssh raw|ssh raw|systemctl daemon-reload|systemctl daemon-reload|systemctl enable|systemctl start|ssh raw|ssh up|up'
 [[ $(calls "$r" | sed 's/|up [^|]*/|up/') == "$want" ]] || die "first run calls [$(calls "$r")], want [$want]"
 
 : >"$r/calls" # nothing changed: a tailnet session passes as before
@@ -111,6 +113,11 @@ grep -qx 'Environment=OLD=1' "$r/$unit" || die "unit change over the tailnet: un
 out=$(run "$r" "$tmp/authkey") || die "unit change: $out"
 [[ $(calls "$r") == 'systemctl daemon-reload|systemctl enable|systemctl restart' ]] && ! grep -q OLD "$r/$unit" ||
   die "unit change calls [$(calls "$r")], want reload + enable + restart"
+
+: >"$r/calls"; echo 'ExecStart=/usr/sbin/connmand -n' >"$r/$dropin" # a drifted drop-in: rewritten + reloaded, nothing restarted
+out=$(FAKE_SRC=$ts_src run "$r" "$tmp/authkey") || die "drop-in drift: $out"
+[[ $(cat "$r/$dropin") == "$dropin_text" && $(calls "$r") == 'systemctl daemon-reload' ]] ||
+  die "drop-in drift: calls [$(calls "$r")], drop-in [$(cat "$r/$dropin")]"
 
 r=$(fresh stopped); echo Stopped >"$r/ts-state"
 out=$(run "$r" "$tmp/authkey") || die "Stopped: $out"
