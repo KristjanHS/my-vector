@@ -77,7 +77,6 @@ Map of the docs, plans and archived plans: [docs/README.md](docs/README.md). Met
 - STT needs an NVIDIA GPU, and the first `make stt-setup` downloads about 6 GB. The first `make tts-setup` downloads about 3 GB.
 - wire-pod, TTS and STT run as systemd units, so the host needs systemd (enable it under WSL2).
 - The robot must be unlocked and run WireOS with the 22 patches in `robot/firmware/series`.
-- The web UI on ports 80 and 8080 has no login in the shipped build ([plan](docs/plans/2026-11-11-webui-auth.md)).
 
 ## Credits
 

@@ -46,7 +46,7 @@ Not asked, so held at report-only: Python `test-smells`, `unused-knobs`, `ineffi
 | osv-scanner, rls_static, dep_probe, instr_probe, residue-twin-file, astgrep-satd-agent | skipped | not built in the census |
 | JS / HTML in `chipper/pkg/myvector/*/*.html` | unverified | No TS/JS adapter ran (stack detected as sh + py). Only the shared-CSS count in Stage 3.3 was measured by hand. |
 | hardcoded-secret | handed off | see Hand-offs |
-| webauth package, port exposure | subtracted | owned by `docs/plans/2026-11-11-webui-auth.md` and `2026-11-07-public-wifi-security.md` |
+| webauth package, port exposure | subtracted | owned by `2026-11-11-webui-auth.md (docs/plans/)` and `2026-11-07-public-wifi-security.md` |
 | upstream files (67 census rows) | subtracted | out of scope, see top |
 
 ## Ranked findings

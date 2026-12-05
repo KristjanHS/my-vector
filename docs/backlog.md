@@ -1,6 +1,7 @@
 # Backlog
 
 ## OWED[USER]
+- Web login voice turn live (`2026-11-11-webui-auth.md (docs/plans/)` Stage 5 row 7): quiet status ≠ 3, ask before sound; "Hey Vector, what time is it?" → robot answers; `robot/quiet/scan.sh '<t>'` exits 0
 - Search news live (`archive/2026-11-11-search-news-quality.md` (docs/plans/) Q16): `make ship`, quiet ≠ 3, ask before sound; et "otsi uudiseid Nvidia aktsia kohta" → `journalctl -u wire-pod --since '<t>' | grep 'myvector: search'` shows `tavily ok` < 5000 ms; `robot/quiet/scan.sh '<t>'`.
 - Rule: keep the "Värskete uudiste järgi" opener (`forkPrefillSet`) when a news block holds only SearXNG's undated keyword-fallback hits (Tavily late/capped)?
 - Search trigger live (`archive/2026-11-11-search-trigger-fixes.md` (docs/plans/)): `make ship`, quiet ≠ 3, ask before sound; in et mode en "search for news about semiconductors", then "otsi seda" → `journalctl -u wire-pod --since '<t>' | grep -c 'myvector: search topic'` ≥ 1, no 10 s timeout; `robot/quiet/scan.sh '<t>'`.
