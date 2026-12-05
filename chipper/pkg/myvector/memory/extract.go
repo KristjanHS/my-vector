@@ -33,7 +33,8 @@ Reply with only a JSON array, no prose: [{"category": "...", "fact": "...", "evi
 - evidence: the exact words from one user line that state the fact, copied verbatim in the original language, at most ` + fmt.Sprint(EvidenceCap) + ` characters.
 - event_time: the date (YYYY-MM-DD) the fact is about when the user names one, relative days resolved from the line's date; else "".
 Only facts the user states about themselves, their family, pets, home, work, health, likes, dislikes, routine or plans.
-Skip questions, commands to the robot, small talk and anything the user only asks about. No facts → [].`
+Skip questions, commands to the robot, small talk and anything the user only asks about. No facts → [].
+A remark on how the user did one thing (in a language, a tone, with a tool) is no fact and no preference: "tegin kõik riigikeeles" → [].`
 
 // ExtractUser is the extraction user message: s's user turns, one per line with their date.
 func ExtractUser(s Session) string {

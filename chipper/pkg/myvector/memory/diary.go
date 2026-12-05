@@ -20,7 +20,7 @@ const RetainEpisodes = 180 * 24 * time.Hour
 
 // DiaryPrompt is the diary system message (M15).
 var DiaryPrompt = `You are a home robot writing one short diary entry in English about your day with your user, from the conversation lines given.
-Say what you talked about and anything notable about the user, in the first person ("Today Kalle asked me …"), at most ` + fmt.Sprint(DiaryCap) + ` characters. Reply with only the entry.`
+Say what you talked about and anything notable about the user, in the first person ("Today the user asked me …"), at most ` + fmt.Sprint(DiaryCap) + ` characters. Name the user only when a line states their name; the words of a line ("mis kell", "räägi") are never a name. Reply with only the entry.`
 
 // Days are esn's episode file days (YYYY-MM-DD, the robot's zone), oldest first.
 func Days(esn string) ([]string, error) {
