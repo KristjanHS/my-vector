@@ -186,6 +186,10 @@ func TestRelevant(t *testing.T) {
 		{"stem inside a compound", "euro kurss", []Result{{Title: "Eesti Panga vahetuskurss täna"}, {Title: "Ilm"}}, "Eesti Panga vahetuskurss täna"},
 		{"short word starts a word only", "rimi", []Result{{Title: "Rimist leiab"}, {Title: "Riigi Teataja"}, {Title: "Prima"}}, "Rimist leiab"},
 		{"no countable word keeps all", "ai", []Result{{Title: "x"}, {Title: "y"}}, "x|y"},
+		{"a generic word beside a topic word never matches", "kiibitootjate uudised mõjutavad finantsturge", []Result{{Title: "Kiibiaktsiad odavnesid"}, {Title: "Turu taastumist mõjutavad intressid"}}, "Kiibiaktsiad odavnesid"},
+		{"eestis and saa are generic", "eestis mobiiliga saa valida", []Result{{Title: "Delfi", Snippet: "Eestis saavad kõik"}, {Title: "Mobiiliga hääletamine"}}, "Mobiiliga hääletamine"},
+		{"saa is no stem", "saaremaa praam", []Result{{Title: "Saaremaa sild"}}, "Saaremaa sild"},
+		{"generic words alone still count", "eesti uudised", []Result{{Title: "Eesti valitsus"}, {Title: "Läti valitsus"}}, "Eesti valitsus"},
 		{"et and English words together", "semikontaktorstide semiconductor", semi[:1], "Mitsui Chemicals acquires JSR"},
 	}
 	for _, c := range cases {

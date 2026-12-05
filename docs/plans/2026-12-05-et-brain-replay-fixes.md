@@ -1,6 +1,6 @@
 # et brain replay: root causes and fixes
 
-**Status**: ⏳ Stage 1 next. R0 shipped (`search.NotFound`). Replies and logs: `robot/work/haiku-et/` (`*.jsonl` Haiku,
+**Status**: ⏳ Stage 3 next. R0 shipped (`search.NotFound`); R1, R2 committed. Replies and logs: `robot/work/haiku-et/` (`*.jsonl` Haiku,
 `*-estllm.jsonl` + `.log` local model with search lines and prompts).
 
 Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/myvector/chainprobe -chain ../robot/work/haiku-et/<set>.json [-chained] -search -arms 0,E -brain claude:claude-haiku-5-5`
@@ -8,7 +8,7 @@ Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/m
 | id | symptom (replayed 2026-12-05) | root cause | fix · edit site | falsifier |
 |---|---|---|---|---|
 | R1 | "räägi esimesest lähemalt." after a news turn: no lookup; Haiku once "ma ei saa internetist otsida", local model invents | verified: `search.Route` → none (no cue word), so no block; `pointer`/`numeral` lack the ordinal case forms | a cue-less ask with a pointer or ordinal (no "more" words) takes the class and topic of its newest Live/Recent earlier ask, never Weather, within the 2 asks `forkPrevAsks` keeps · `search.Fill`, `forkSearching`, `NewsAsk`, `followQuery`, `numeral` | `TestFillFollowUp`: that ask after `incident` sends one query with the topic; "aitäh." after it sends none |
-| R2 | off-topic hits in the block: Äripäev "Viimsi luksusarendus" for kiibitootjate + finantsturge, tele2.ee for "mobiiliga ei saa valida", a rimi.ee cleaning tip for "kas Rimi on praegu lahti", a fintech story for "tiibi tootjate" | hypothesis (from code, matched word not yet logged): `search.matches` keeps a hit on any ONE topic word | log the matched word per kept hit, then measure gate candidates with `searchbench -news` before choosing · `search.Relevant` | the four asks replay without those hits; `searchbench -news` score no worse |
+| R2 | off-topic hits in the block: Äripäev "Viimsi luksusarendus" for kiibitootjate + finantsturge, tele2.ee for "mobiiliga ei saa valida", a rimi.ee cleaning tip for "kas Rimi on praegu lahti", a fintech story for "tiibi tootjate" | measured: hits kept on a generic word ("mõjutavad", "eestis", "saa"); the tele2 and Rimi hits match a real ask word | ruled: generic words count only when the ask has no other topic word · `search.genericWord`, `topicWords` | `TestRelevant`; `searchbench -news -providers tavily -arms N1+N3` relevance ≥ 2.0 |
 | R3 | local model, chained: rep 1 answers turns 3–7 inside parentheses; rep 2 answers "aitäh." and "semikond…" with the INTRAC story | hypothesis: it copies its own earlier reply from the remembered chat (prefilled turns already drop it, `forkPrefillFor`) | [USER DECISION] drop the remembered chat for every `ollama-et` turn (loses follow-ups) or keep · `forkPrefillFor` | `chain.json -chained -arms E`: turns 3–7 answer their own ask |
 | R4 | local model opens with the source form: "(cnbc. com, 30.11) …", "Majandus. postimees. ee, 1.12.26 …" (4 of 18 prefilled replies) | hypothesis: the opener ends in a colon and block lines start "- (allikas, kuupäev):" | try block lines as "allikas, kuupäev: tekst" on `ollama-et` · `search.render` | news + misheard sets, arm E: 0 replies open with "(" or a host |
 | R5 | local model on table-shaped hits: PM ask → "ei õnnestunud leida" / "Kaja Kallas"; euro ask → "1,085 … 85 senti" | hypothesis: `clip` keeps the page head (table markup), the answer sits past the cut; Haiku's longer snippets hold it | cut the snippet around the first query-word match · `search.clip`, `render` | `web.json` arm E turn 1 names the block's PM |
@@ -21,7 +21,7 @@ Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/m
 ## Stages
 
 1. R1 — code + tests, then replay `chain.json -chained` turn 3 on both brains.
-2. R2 — matched-word log line, then the `searchbench -news` measurement; the gate rule is a [USER DECISION] with the numbers.
+2. R2 — matched-word log line (`search kept`), `searchbench -news -gate/-show/-asks`, the ruled gate.
 3. R4, R5, R6 — one commit each, each replayed on arm E.
 4. R3, R9 [USER DECISION] rounds; R7 only if still seen after R4.
 5. `make check`, code review of the range, archive.

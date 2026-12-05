@@ -179,17 +179,8 @@ func median(ms []int64) int64 {
 }
 
 // gate is the -gate candidate: "one" is production's N6 gate (any topic word), "two" asks two matched topic words
-// of an ask that has two, "half" asks half of them (rounded up), "topic" is "one" without the generic words.
+// of an ask that has two, "half" asks half of them (rounded up).
 var gate, show = "one", false
-
-// generic word prefixes carry no topic ("mõjutavad", "eestis", "saa").
-var generic = []string{"mõju", "eesti", "saa", "affect", "estonia"}
-
-func topical(ws []string) []string {
-	return slices.DeleteFunc(slices.Clone(ws), func(w string) bool {
-		return slices.ContainsFunc(generic, func(p string) bool { return strings.HasPrefix(w, p) })
-	})
-}
 
 func need(topic int) int {
 	switch {
@@ -206,9 +197,6 @@ func gated(name string, rs []search.Result, ask string) []search.Result {
 	var out []search.Result
 	for _, r := range rs {
 		hit, topic := search.Matched(r, gateWords(ask))
-		if gate == "topic" {
-			hit = topical(hit)
-		}
 		keep := topic == 0 || len(hit) >= need(topic)
 		if keep {
 			out = append(out, r)
@@ -288,7 +276,7 @@ func main() {
 	model := flag.String("judge", "claude-haiku-5-5", "Claude judge model")
 	news := flag.Bool("news", false, "score the news asks per query arm (N9) instead of the general queries")
 	only := flag.String("arms", "", "with -news: comma-separated arm names to run (default all)")
-	flag.StringVar(&gate, "gate", gate, "with -news: relevance gate candidate one, two, half or topic")
+	flag.StringVar(&gate, "gate", gate, "with -news: relevance gate candidate one, two or half")
 	flag.BoolVar(&show, "show", show, "with -news: print every result's gate verdict and matched words")
 	asks := flag.String("asks", "", "with -news: |-separated asks instead of the built-in news asks")
 	flag.Parse()

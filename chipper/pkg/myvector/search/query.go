@@ -349,16 +349,35 @@ func cueWord(w string) bool {
 	return slices.Contains([]string{"news", "current", "top", "new", "uued", "uusi", "uut", "anna", "räägi", "ütle"}, w)
 }
 
-// topicWords are qs' countable words: at least minMatchRunes runes and no cue word.
+// genericWord names no topic beside another topic word ("mõjutavad", "eestis", "saa"). "saa" is a form list: as a
+// stem it would take "Saaremaa".
+func genericWord(w string) bool {
+	for _, p := range []string{"mõju", "eesti", "affect", "estonia"} {
+		if strings.HasPrefix(w, p) {
+			return true
+		}
+	}
+	return slices.Contains([]string{"saa", "saab", "saan", "saad", "saavad", "saada", "sai"}, w)
+}
+
+// topicWords are qs' countable words: at least minMatchRunes runes and no cue word; generic words only when no
+// other is left.
 func topicWords(qs ...string) []string {
-	var ws []string
+	var ws, generic []string
 	for _, q := range qs {
 		for _, w := range tokens(q) {
 			w = strings.TrimSuffix(w, "'s")
-			if utf8.RuneCountInString(w) >= minMatchRunes && !cueWord(w) && !slices.Contains(ws, w) {
+			switch {
+			case utf8.RuneCountInString(w) < minMatchRunes || cueWord(w) || slices.Contains(ws, w) || slices.Contains(generic, w):
+			case genericWord(w):
+				generic = append(generic, w)
+			default:
 				ws = append(ws, w)
 			}
 		}
+	}
+	if len(ws) == 0 {
+		return generic
 	}
 	return ws
 }
