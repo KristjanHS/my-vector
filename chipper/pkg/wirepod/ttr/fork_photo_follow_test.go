@@ -184,3 +184,31 @@ func TestForkPhotoFollowIntentEnds(t *testing.T) {
 		t.Errorf("blank request: skip %v, or its photo listen survived", skip)
 	}
 }
+
+// L8: a photo-armed follow-up that neither names the photo nor asks a question goes to the brain; an end word in an
+// armed listen ends the chain with no reply.
+func TestForkPhotoFollowStatementAndEnd(t *testing.T) {
+	r := usePhotoRig(t)
+	photoAnswered(t, r)
+	if _, skip := forkBegin(nil, followESN, true, "ja valitsus teeb paha tööd."); skip {
+		t.Fatal("armed statement skipped")
+	}
+	if forkPhotoTurn(nil, followESN, true, "ja valitsus teeb paha tööd.") {
+		t.Error("a statement with no photo word and no question reused the photo")
+	}
+	for _, end := range []string{"lõpetaja ära.", "aitäh.", "stop"} {
+		photoAnswered(t, r)
+		if _, skip := forkBegin(nil, followESN, true, end); !skip || forkChain.Count(followESN) != 0 {
+			t.Errorf("%q in an armed listen: skip %v, chain %d; want skipped, chain ended", end, skip, forkChain.Count(followESN))
+		}
+	}
+}
+
+func TestForkFollowEnd(t *testing.T) {
+	for text, want := range map[string]bool{"lõpetaja ära.": true, "aitäh!": true, "Stop.": true, "ära.": false,
+		"aitäh, aga mis kell on?": false, "lõpeta see lugu ja räägi nali": false} {
+		if got := forkFollowEnd(text); got != want {
+			t.Errorf("forkFollowEnd(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

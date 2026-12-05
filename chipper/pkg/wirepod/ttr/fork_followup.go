@@ -2,6 +2,7 @@ package wirepod_ttr
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/followup"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/lang"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/llm"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/quiet"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	openai "github.com/sashabaranov/go-openai"
 )
@@ -82,7 +84,8 @@ func forkBegin(req interface{}, esn string, isKG bool, text string) (turn forkTu
 		logger.Println("myvector: follow-up switch phrase, chain ends")
 		return turn, true
 	default:
-		if armed := forkChain.Begin(esn, forkNow()); armed && p >= followup.NoSpeech || !armed && p >= followup.WakeNoSpeech {
+		armed := forkChain.Begin(esn, forkNow())
+		if armed && p >= followup.NoSpeech || !armed && p >= followup.WakeNoSpeech {
 			forkChain.Reset(esn)
 			what := ", blank, chain ends"
 			if !armed {
@@ -92,8 +95,28 @@ func forkBegin(req interface{}, esn string, isKG bool, text string) (turn forkTu
 			forkKGSilence(esn)
 			return turn, true
 		}
+		if armed && forkFollowEnd(text) {
+			forkChain.Reset(esn)
+			logger.Println("myvector: follow-up end word, chain ends")
+			forkKGSilence(esn)
+			return turn, true
+		}
 	}
 	return turn, false
+}
+
+// forkFollowEnd: text is only end words ("lõpeta ära", STT's "lõpetaja ära.", "aitäh", "stop"), at least one not "ära".
+func forkFollowEnd(text string) bool {
+	toks, end := quiet.Tokens(strings.ToLower(text)), false
+	for _, w := range toks {
+		switch {
+		case strings.HasPrefix(w, "lõpeta") || slices.Contains([]string{"aitäh", "tänan", "aitab", "stop", "stopp", "thanks"}, w):
+			end = true
+		case w != "ära" && w != "nüüd":
+			return false
+		}
+	}
+	return end
 }
 
 var forkIntentSent sync.Map // esn → the request its last intent answered
