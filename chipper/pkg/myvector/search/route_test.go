@@ -60,12 +60,17 @@ func TestRoute(t *testing.T) {
 		{"millal pood kinni läheb", et, Live},
 		{"kui palju bensiin maksab?", et, Live},
 		{"latest football results", en, Live},
-		// Command cues fire past the self guard, with no object block (R1); "otsin" is not "otsi".
+		// Command cues fire past the self guard, with no object block (R1); "otsin" is "otsi" only as "^ otsin * kohta".
 		{"otsi viimase pakkumise pealt, number kolm.", et, Live},
 		{"otsi mulle uudiseid kiipidest", et, Live},
 		{"vaata palun järele, millal Rimi avatakse", et, Live},
 		{"otsi kuubik", et, Live},
 		{"otsin prille", et, None},
+		{"otsin kuiduseid mobiiliga valimiste kohta eestis.", et, Live},
+		{"otsin infot Tallinna kohta", et, Live},
+		{"otsin uudiseid", et, Live},
+		{"ma otsin oma võtmeid", et, None},
+		{"ma otsin infot valimiste kohta", et, None},
 		{"search for semiconductor news", en, Live},
 		{"can you look it up for me?", en, Live},
 		{"look up at me", en, None},

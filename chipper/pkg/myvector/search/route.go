@@ -128,8 +128,9 @@ var tables = map[string]cues{
 		},
 		recent: table{phrases: words("kes on", "kes oli", "mis * juhtus", "mis * toimub", "mis * toimus")},
 		command: table{
-			exact:   []string{"otsi", "otsige", "guugelda", "googelda", "guugeldage", "googeldage"},
-			phrases: words("vaata * järele", "uuri * välja", "leia * netist", "leia * internetist"),
+			exact: []string{"otsi", "otsige", "guugelda", "googelda", "guugeldage", "googeldage"},
+			// "^ otsin * kohta": a mis-heard "otsi" ("otsin kuiduseid … valimiste kohta"); "otsin prille" stays none.
+			phrases: words("^ otsin * kohta", "vaata * järele", "uuri * välja", "leia * netist", "leia * internetist"),
 		},
 		self: []string{"sa", "sina", "sinu", "su", "sind", "sul", "sulle", "sinuga", "sinust", "ma", "mina", "minu",
 			"mu", "mind", "mul", "mulle", "minuga", "minust", "me", "meie", "meil", "meile", "te", "teie", "teil"},
