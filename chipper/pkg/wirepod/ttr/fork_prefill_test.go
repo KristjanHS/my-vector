@@ -55,7 +55,8 @@ func spokenText(t *testing.T, s forkRecv) string {
 	}
 }
 
-// An OllamaEt news ask with a web block streams after the opener, which is also spoken; the request keeps no prefill.
+// An OllamaEt news ask with a web block sends the opener and speaks only its continuation, first letter raised; the
+// caller's request keeps no prefill.
 func TestForkAIReqPrefill(t *testing.T) {
 	lang.UseForTest(t, lang.Estonian)
 	useKnowledge(t, "custom", ollamaEndpoint, "qwen3.5:4b")
@@ -113,7 +114,7 @@ func TestForkPrefillDropsRememberedChat(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !slices.EqualFunc(before, req.Messages, func(a, b openai.ChatCompletionMessage) bool { return a.Role == b.Role && a.Content == b.Content }) {
-			t.Errorf("%q: the caller's request (what gets remembered) changed", c.ask)
+			t.Errorf("%q: the caller's request changed (the trim must work on a copy)", c.ask)
 		}
 		if m := (*sent)[0].Messages; len(c.want) == 3 && (len(m) != 3 || m[1].Content != c.ask || m[2].Content != forkNewsOpener) {
 			t.Errorf("%q: sent %+v, want the system message, this ask, the opener", c.ask, m[1:])
@@ -168,7 +169,7 @@ func TestForkPrefillSkips(t *testing.T) {
 	}
 }
 
-// A delta starting with punctuation or a space joins the opener without an added space.
+// The reply's first letter is raised past leading spaces; a digit or a mark before any letter leaves it alone.
 func TestForkCapFirst(t *testing.T) {
 	for in, want := range map[string]string{"on hea.": "On hea.", " õhtul sajab.": " Õhtul sajab.", "Amazon plaanib": "Amazon plaanib",
 		"2026. aasta valimistel": "2026. aasta valimistel", "„postimees” kirjutab": "„postimees” kirjutab", "": "", " ": " "} {

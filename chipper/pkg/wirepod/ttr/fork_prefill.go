@@ -51,7 +51,7 @@ func forkPrefillFor(req openai.ChatCompletionRequest, esn string) (openai.ChatCo
 	return req, r.text, true
 }
 
-// forkCapStream upper-cases the first letter of s's first non-empty content delta: the opener is never spoken (Ollama's
+// forkCapStream upper-cases the first letter of s's first non-blank content delta: the opener is never spoken (Ollama's
 // deltas omit the prefill), so the continuation opens the reply and may start lower-case ("viimastel valimistel …").
 type forkCapStream struct {
 	s    forkRecv
