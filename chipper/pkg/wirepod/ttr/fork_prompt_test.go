@@ -55,7 +55,7 @@ func TestForkPromptEstonian(t *testing.T) {
 	if r.Model != llm.DefaultETModel {
 		t.Errorf("Model = %q, want %q", r.Model, llm.DefaultETModel)
 	}
-	if want := "\n\nPraegu on laupäev, 7. november 2026, kell 9:43 (Europe/Tallinn).\n\n" + prompt.LangLine(prompt.OllamaEt, lang.Estonian); !strings.HasSuffix(r.Messages[0].Content, want) {
+	if want := "\n\nPraegu on laupäev, 7. november 2026, kell 9:43.\n\n" + prompt.LangLine(prompt.OllamaEt, lang.Estonian); !strings.HasSuffix(r.Messages[0].Content, want) {
 		t.Errorf("system prompt lacks the now + language lines: %q", r.Messages[0].Content)
 	}
 	if r.ReasoningEffort != "none" {
@@ -344,7 +344,7 @@ func TestForkAIReqSearch(t *testing.T) {
 		t.Errorf("forkSearch got %q, want %q", got, want)
 	}
 	if want := prompt.Render(prompt.Default(prompt.OllamaEt), prompt.Vars{
-		Now:  "Praegu on laupäev, 7. november 2026, kell 9:43 (Europe/Tallinn).",
+		Now:  "Praegu on laupäev, 7. november 2026, kell 9:43.",
 		Lang: prompt.LangLine(prompt.OllamaEt, lang.Estonian), Speech: prompt.SpeechBlock(prompt.OllamaEt),
 		Search: prompt.NoSearch(prompt.OllamaEt),
 	}); empty != want || prompt.NoSearch(prompt.OllamaEt) == "" || prompt.NoSearch(prompt.Claude) != "" {
@@ -378,7 +378,7 @@ func TestForkAIReqMemory(t *testing.T) {
 		t.Errorf("forkMemory got %q, want %q", got, want)
 	}
 	if want := prompt.Render(prompt.Default(prompt.OllamaEt), prompt.Vars{
-		Now:  "Praegu on laupäev, 7. november 2026, kell 9:43 (Europe/Tallinn).",
+		Now:  "Praegu on laupäev, 7. november 2026, kell 9:43.",
 		Lang: prompt.LangLine(prompt.OllamaEt, lang.Estonian), Speech: prompt.SpeechBlock(prompt.OllamaEt),
 		Search: prompt.NoSearch(prompt.OllamaEt),
 	}); empty != want {

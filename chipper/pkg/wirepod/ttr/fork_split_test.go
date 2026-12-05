@@ -22,13 +22,16 @@ func TestForkSplitSentence(t *testing.T) {
 		{"See oli 2. detsembril. Siis", "See oli 2. detsembril.", " Siis"},
 		{"nt. see", "nt.", " see"}, // only a digit's '.' joins a lowercase word
 		{"Tere. ", "Tere.", " "},
+		{"1. Tee vett. 2", "Tee vett.", " 2"},                                 // L10: a list number is no sentence
+		{"Sammud:\n1. Tee vett.\n2. Söö.", "Sammud:\nTee vett.", "\n2. Söö."}, // logged shape: "\n   1."
+		{"Aasta 2026. Nüüd", "Aasta 2026.", " Nüüd"},
 	} {
 		s, r, ok := forkSplitSentence(c.buf)
 		if !ok || s != c.sentence || r != c.rest {
 			t.Errorf("forkSplitSentence(%q) = %q, %q, %v; want %q, %q", c.buf, s, r, ok, c.sentence, c.rest)
 		}
 	}
-	for _, buf := range []string{"Kell on 10.", "Kell on 10.1", "Pii on 3", "  ", "Vaata city24.", "Loe delfi.", "Oli 2. ", "Tere."} {
+	for _, buf := range []string{"Kell on 10.", "Kell on 10.1", "Pii on 3", "  ", "Vaata city24.", "Loe delfi.", "Oli 2. ", "Tere.", "1. Tee", "\n2. "} {
 		if s, r, ok := forkSplitSentence(buf); ok {
 			t.Errorf("forkSplitSentence(%q) = %q, %q, true; want held", buf, s, r)
 		}
@@ -149,5 +152,21 @@ func TestForkSignalHeldGivesUp(t *testing.T) {
 	}
 	if _, _, held := forkFlushHeld([]string{"Tere."}, "  "); held != "" {
 		t.Errorf("forkFlushHeld with a blank tail held %q", held)
+	}
+}
+
+func TestForkStreamListReply(t *testing.T) {
+	got := forkStream("Sammud:\n   1", ". Tee vett.\n   2. Söö", " hästi.\n")
+	if want := []string{"Sammud:\nTee vett.", "Söö hästi."}; !reflect.DeepEqual(got, want) {
+		t.Errorf("list reply = %q; want %q", got, want)
+	}
+}
+
+func TestForkExtraBit(t *testing.T) {
+	if got := forkExtraBit([]string{"Tere."}, "\n  "); len(got) != 1 {
+		t.Errorf("blank remainder appended: %q", got)
+	}
+	if got := forkExtraBit([]string{"Tere."}, "jah"); len(got) != 2 {
+		t.Errorf("text remainder dropped: %q", got)
 	}
 }

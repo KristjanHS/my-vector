@@ -519,7 +519,7 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 				if strings.TrimSpace(newStr) != strings.TrimSpace(fullfullRespText) {
 					logger.Println("LLM debug: there is content after the last punctuation mark")
 					extraBit := strings.TrimPrefix(fullRespText, newStr)
-					fullRespSlice = append(fullRespSlice, extraBit)
+					fullRespSlice = forkExtraBit(fullRespSlice, extraBit) // my-vector: a blank remainder is no chunk (fork_split.go)
 				}
 				forkPhotoWake(speakReady)                                          // my-vector: a lost non-blocking send left the speak loop waiting forever (fork_vision.go)
 				if !forkPhotoRemember(msgs, newStr, robot.Cfg.SerialNo, stopped) { // my-vector: (ask, answer) with or without SaveChat, never the image message nor an interrupted answer (fork_vision.go)

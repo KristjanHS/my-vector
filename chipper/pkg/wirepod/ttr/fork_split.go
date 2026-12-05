@@ -1,6 +1,7 @@
 package wirepod_ttr
 
 import (
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -15,7 +16,8 @@ import (
 // a '.' before a-z (delfi.ee) or a digit's '.' before a lowercase word (2. detsembril); a '.' at the
 // buffer end, or a digit's '.' before only spaces, waits for the next chunk. A sentence ends at
 // ... .' ." . ? or !, and everything after it stays in rest (upstream dropped text past a second
-// separator in the same buffer); the loops call it until no sentence is left.
+// separator in the same buffer); the loops call it until no sentence is left. A list number ("1." of
+// 1–2 digits at a line start) ends nothing and is dropped from the sentence (L10).
 func forkSplitSentence(buf string) (sentence, rest string, ok bool) {
 	s := strings.TrimLeftFunc(buf, unicode.IsSpace)
 	for i := 0; i < len(s); i++ {
@@ -27,6 +29,8 @@ func forkSplitSentence(buf string) (sentence, rest string, ok bool) {
 			after := strings.TrimLeftFunc(s[i+1:], unicode.IsSpace)
 			digit := i > 0 && forkIsDigit(s[i-1])
 			switch {
+			case digit && forkListNumber(s, i):
+				continue // "1. Tee vett." — list numbering, not a sentence
 			case strings.HasPrefix(s[i:], "..."):
 				end = i + 3
 			case i+1 == len(s), digit && (after == "" || forkIsDigit(s[i+1]) || forkStartsLower(after)),
@@ -40,7 +44,7 @@ func forkSplitSentence(buf string) (sentence, rest string, ok bool) {
 		default:
 			continue
 		}
-		return strings.TrimSpace(s[:end]), s[end:], true
+		return strings.TrimSpace(forkListNum.ReplaceAllString(s[:end], "$1")), s[end:], true
 	}
 	return "", buf, false
 }
@@ -110,6 +114,34 @@ func forkSignalHeld(speakReady chan string, held string) {
 		case <-timeout:
 		}
 	}()
+}
+
+// forkListNum is a list number at a line start, for forkSplitSentence to drop.
+var forkListNum = regexp.MustCompile(`(^|\n)[ \t]*\d{1,2}\.[ \t]+`)
+
+// forkListNumber reports whether the '.' at s[i] closes a 1–2 digit number that starts a line.
+func forkListNumber(s string, i int) bool {
+	j := i
+	for j > 0 && forkIsDigit(s[j-1]) {
+		j--
+	}
+	if i-j > 2 {
+		return false
+	}
+	k := j
+	for k > 0 && (s[k-1] == ' ' || s[k-1] == '\t') {
+		k--
+	}
+	return k == 0 || s[k-1] == '\n'
+}
+
+// forkExtraBit appends upstream's "content after the last punctuation mark" only when it holds text:
+// a whitespace-only remainder was spoken as an empty TTS request (tts 400, L13).
+func forkExtraBit(chunks []string, bit string) []string {
+	if strings.TrimSpace(bit) == "" {
+		return chunks
+	}
+	return append(chunks, bit)
 }
 
 func forkIsDigit(c byte) bool { return c >= '0' && c <= '9' }

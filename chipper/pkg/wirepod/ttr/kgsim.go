@@ -334,7 +334,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 				if strings.TrimSpace(newStr) != strings.TrimSpace(fullfullRespText) {
 					logger.Println("LLM debug: there is content after the last punctuation mark")
 					extraBit := strings.TrimPrefix(fullRespText, newStr)
-					fullRespSlice = append(fullRespSlice, extraBit)
+					fullRespSlice = forkExtraBit(fullRespSlice, extraBit) // my-vector: a blank remainder is no chunk (fork_split.go)
 				}
 				rep.wake(speakReady) // my-vector: a dropped last sentence leaves the speak loop waiting (fork_followup.go)
 				if vars.APIConfig.Knowledge.SaveChat {
