@@ -28,6 +28,9 @@ func forkPrefillSet(esn, last, l, brain, block string, prev []string) {
 
 // forkPrefillFor takes esn's opener when it was built for req's last message: req gains it as a trailing assistant
 // message (a copy; the caller's chat history keeps no prefill) and the stream speaks it ahead of the continuation.
+// The copy also drops the remembered chat between the system message and the ask: with an earlier news reply in it
+// apertus repeated that reply's wording for the new topic instead of reading the web block (3/3 asks, against 0/3
+// without the chat: chainprobe -search, 2026-12-05). A follow-up's topic rides in the block (search.followQuery).
 func forkPrefillFor(req openai.ChatCompletionRequest, esn string) (openai.ChatCompletionRequest, string, bool) {
 	v, ok := forkPrefill.Load(esn)
 	if !ok {
@@ -37,7 +40,11 @@ func forkPrefillFor(req openai.ChatCompletionRequest, esn string) (openai.ChatCo
 	if n := len(req.Messages); n == 0 || req.Messages[n-1].Content != r.ask || !forkPrefill.CompareAndDelete(esn, v) {
 		return req, "", false
 	}
-	req.Messages = append(slices.Clone(req.Messages), openai.ChatCompletionMessage{Role: openai.ChatMessageRoleAssistant, Content: r.text})
+	msgs := slices.Clone(req.Messages)
+	if n := len(msgs); n > 2 && msgs[0].Role == openai.ChatMessageRoleSystem {
+		msgs = append(msgs[:1], msgs[n-1])
+	}
+	req.Messages = append(msgs, openai.ChatCompletionMessage{Role: openai.ChatMessageRoleAssistant, Content: r.text})
 	return req, r.text, true
 }
 

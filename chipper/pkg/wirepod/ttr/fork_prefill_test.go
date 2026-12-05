@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/lang"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/search"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	openai "github.com/sashabaranov/go-openai"
 )
 
@@ -80,6 +83,47 @@ func TestForkAIReqPrefill(t *testing.T) {
 	}
 	if _, ok := forkPrefill.Load("esn"); ok {
 		t.Error("the stream must consume the opener")
+	}
+}
+
+// A prefilled news turn is sent without the remembered chat: apertus copied an earlier news reply's wording instead of
+// reading the fresh web block (chainprobe -search replay, 2026-12-05); a turn without the opener keeps the chat.
+func TestForkPrefillDropsRememberedChat(t *testing.T) {
+	lang.UseForTest(t, lang.Estonian)
+	useKnowledge(t, "custom", ollamaEndpoint, "qwen3.5:4b")
+	useBotClock(t, "Europe/Tallinn")
+	old := vars.RememberedChats
+	t.Cleanup(func() { vars.RememberedChats = old })
+	vars.RememberedChats = []vars.RememberedChat{{ESN: "esn", Chats: []openai.ChatCompletionMessage{
+		{Role: openai.ChatMessageRoleUser, Content: "tiibade tootjate uudised"},
+		{Role: openai.ChatMessageRoleAssistant, Content: "Värskete uudiste järgi on tiibade tootjate uudised olulised."},
+	}}}
+	sent := usePrefillFakes(t, "Värsked veebitulemused (allikas, kuupäev):\n- (err.ee, 10.11): Nvidia aktsia langes", "on langenud.")
+	for _, c := range []struct {
+		ask  string
+		want []string // roles sent
+	}{
+		{"otsi uudiseid Nvidia aktsia kohta", []string{"system", "user", "assistant"}},
+		{"otsi Nvidia asutaja nime", []string{"system", "user", "assistant", "user"}},
+	} {
+		*sent = nil
+		req := CreateAIReq(c.ask, "esn", false, false)
+		if _, err := forkLLMStream(nil, context.Background(), req, "esn"); err != nil {
+			t.Fatal(err)
+		}
+		var roles []string
+		for _, m := range (*sent)[0].Messages {
+			roles = append(roles, m.Role)
+		}
+		if !slices.Equal(roles, c.want) {
+			t.Errorf("%q sent roles %v, want %v", c.ask, roles, c.want)
+		}
+		if m := (*sent)[0].Messages; m[0].Role != openai.ChatMessageRoleSystem || !strings.Contains(m[0].Content, "Nvidia aktsia langes") {
+			t.Errorf("%q: the system message must keep the web block", c.ask)
+		}
+		if len(req.Messages) != 4 {
+			t.Errorf("%q: the caller's request holds %d messages, want its 4 (system, chat, ask)", c.ask, len(req.Messages))
+		}
 	}
 }
 
