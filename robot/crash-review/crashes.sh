@@ -20,9 +20,9 @@ t0=$(date -d "$since" +%s) || { echo "SETUP: date can't parse since='$since'" >&
 echo "== crash dumps since $since"
 list=$(ssh_ "cd $dumps && for f in *.dmp; do [ -f \"\$f\" ] && [ \$(date -r \"\$f\" +%s) -ge $t0 ] && echo \"\$f\"; done; true")
 echo "${list:-none}"
-echo "== journal (SeAssert, signals, fault codes, failed units)"
+echo "== journal (SeAssert, signals, connmand aborts, fault codes, failed units)"
 ssh_ "journalctl -o short-iso --no-pager --since @$t0" |
-  grep -E 'SeAssert|terminated by signal|fault code [0-9]+|Failed with result|Start operation timed out' || echo none
+  grep -E 'SeAssert|terminated by signal|Aborting \(signal|fault code [0-9]+|Failed with result|Start operation timed out' || echo none
 if ((pull)) && [[ -n $list ]]; then
   out=$here/../work/crash-review/dumps
   mkdir -p "$out"

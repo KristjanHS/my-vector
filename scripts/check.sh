@@ -72,7 +72,7 @@ opt logkeep "$dir"/robot/logkeep/tests/apply.sh
 for t in mkcert apply interlock; do opt "epod-$t" "$dir/robot/epod/tests/$t.sh"; done
 for t in rules hosts apply; do opt "netguard-$t" "$dir/robot/netguard/tests/$t.sh"; done
 opt wifi-switch "$dir"/robot/wifi/tests/switch.sh
-for t in fetch soak apply; do opt "tailscale-$t" "$dir/robot/tailscale/tests/$t.sh"; done
+for t in fetch soak apply doctor; do opt "tailscale-$t" "$dir/robot/tailscale/tests/$t.sh"; done
 opt secrets "$dir"/scripts/tests/secrets.sh "$repo" "${head[@]}" ${head[0]:+"$dir"}
 opt quiet-guard "$dir"/robot/quiet/tests/guard.sh
 opt quiet-scan "$dir"/robot/quiet/tests/scan.sh

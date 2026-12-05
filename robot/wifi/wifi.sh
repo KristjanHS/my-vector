@@ -51,11 +51,12 @@ rm -rf $s; connected | grep -qx "$id" && { echo connected; exit 0; }
 [ -d "$d" ] && connmanctl config "$id" --remove >/dev/null 2>&1
 '
 
+why() { local v; v=$("$here/../tailscale/doctor.sh" --brief 2>/dev/null); [[ $v != FAIL:* ]] || printf '. %s' "${v#FAIL: }"; } # tailnet down: the cause
 remote() { # remote <hex> <script>; stdin passes through
   local out
   # shellcheck disable=SC2029 # hex expands on the client: validated [0-9a-f]
   out=$(ssh "${ssh_opts[@]}" "root@$ip" "hex=$1; $prelude
-$2" 2>&1) || die "SSH to $ip failed: ${out##*$'\n'}"
+$2" 2>&1) || die "SSH to $ip failed: ${out##*$'\n'}$(why </dev/null)"
   printf '%s\n' "$out"
 }
 
