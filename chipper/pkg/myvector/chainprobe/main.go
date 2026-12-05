@@ -12,6 +12,7 @@
 // L = the same with -line there;
 // E = the et EstLLM brain. Like routeprobe, nothing under secrets/server/ is written (temp copies), web search is off
 // unless -search keeps the saved provider (a news chain's replay; it spends quota).
+// DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true prints each turn's search lines and system prompt (its web block).
 package main
 
 import (

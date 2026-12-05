@@ -1,7 +1,7 @@
 # Backlog
 
 ## OWED[USER]
-- Haiku as the et brain (`2026-12-05-haiku-et-check.md` (docs/plans/), replies in `robot/work/haiku-et/*.jsonl`): keep it with the Estonian slips and the kept mis-heard words? And may the Claude prompt get a no-search line (`prompt.NoSearch`)?
+- Haiku as the et brain (`2026-12-05-haiku-et-check.md` (docs/plans/), replies in `robot/work/haiku-et/*.jsonl`): keep it with the Estonian slips and the kept mis-heard words (`2026-12-05-et-brain-replay-fixes.md` (docs/plans/) R9)?
 - Search news live (`archive/2026-11-11-search-news-quality.md` (docs/plans/) Q16): `make ship`, quiet ≠ 3, ask before sound; et "otsi uudiseid Nvidia aktsia kohta" → `journalctl -u wire-pod --since '<t>' | grep 'myvector: search'` shows `tavily ok` < 5000 ms; `robot/quiet/scan.sh '<t>'`.
 - Rule: keep the "Värskete uudiste järgi" opener (`forkPrefillSet`) when a news block holds only SearXNG's undated keyword-fallback hits (Tavily late/capped)?
 - Search trigger live (`archive/2026-11-11-search-trigger-fixes.md` (docs/plans/)): `make ship`, quiet ≠ 3, ask before sound; in et mode en "search for news about semiconductors", then "otsi seda" → `journalctl -u wire-pod --since '<t>' | grep -c 'myvector: search topic'` ≥ 1, no 10 s timeout; `robot/quiet/scan.sh '<t>'`.
@@ -40,9 +40,6 @@
 
 ## Assistant-owed
 
-- A lookup that finds nothing is spoken as an outage: "otsi veebist kiivitootjate uudiseid" → every hit dropped by relevance → `search.Unavailable` → Haiku "Veebiotsing ei tööta praegu" · `search.Fill` (`errNoResults`) · a `Fill` test where every provider returns no results gets a "found nothing" block, not `Unavailable`.
-- Claude et follow-ups: "otsi." after a news turn gets a fresh block but no news ("Mida täpsemalt otsida?", "Otsisin uuesti, aga …"); "räägi esimesest lähemalt." (no search) once said "ma ei saa internetist otsida" · Claude persona / `prompt.NoSearch` (user ruling first) · `chainprobe -chain ../robot/work/haiku-et/chain.json -chained -search` turn 2 names a headline.
-- chainprobe keeps neither the web block nor the lookup outcome, so "every fact is in the block" can't be scored · `chainprobe` JSONL row · a row of a `-search` run carries a non-empty `search` field.
 - ⚠ Voice fallback sends "" to TTS (`myvector voice fallback: tts 400 … non-empty string required`, search-news-quality C7) · `pkg/myvector/voice` · a unit test of the emptied sentence → no TTS call (`systematic-debugging` first).
 - Sentence split inside a source host and an et ordinal date (12-04 21:19 reply spoke "city24." / "ee/…" and "2." / "detsembril") · `ttr/fork_split.go` · a `forkSplitSentence` case per shape; a '.' at the buffer end would have to wait one delta.
 - OllamaEt opener on results that miss the ask's topic: mis-heard "tiibi tootjate uudised" kept 2 of 5 hits on "tootja"/"finants" alone and apertus invented a Tibet story (`chainprobe -search`, 12-05) · `search.Relevant` or `forkPrefillSet` · that ask replays to "ei leidnud".
