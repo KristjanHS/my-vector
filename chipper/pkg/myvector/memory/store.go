@@ -103,14 +103,14 @@ func load() (*Store, error) {
 	return s.init(), nil
 }
 
-func (s *Store) init() *Store {
-	if s.Profiles == nil {
-		s.Profiles = map[string]Profile{}
+func (st *Store) init() *Store {
+	if st.Profiles == nil {
+		st.Profiles = map[string]Profile{}
 	}
-	if s.Retries == nil {
-		s.Retries = map[string]int{}
+	if st.Retries == nil {
+		st.Retries = map[string]int{}
 	}
-	return s
+	return st
 }
 
 // Read returns a snapshot of the store.
