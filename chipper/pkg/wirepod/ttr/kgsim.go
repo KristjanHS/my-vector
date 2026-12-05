@@ -294,7 +294,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 			if errors.Is(err, io.EOF) {
 				rep.dropCut(cut, fullRespSlice, &fullfullRespText, &fullRespText) // my-vector: drop the cut-off sentence (fork_followup.go)
 				var held string
-				fullRespSlice, fullRespText, held = forkFlushHeld(fullRespSlice, fullRespText) // my-vector: a sentence held at a digit '.' (fork_split.go)
+				fullRespSlice, fullRespText, held = forkFlushHeld(fullRespSlice, fullRespText) // my-vector: a sentence held at a buffer-end '.' (fork_split.go)
 				forkSignalHeld(speakReady, held)
 				var flushed bool
 				if fullRespSlice, flushed = forkFlushUnpunctuated(fullRespSlice, fullRespText); flushed {
@@ -370,7 +370,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 
 			fullfullRespText = fullfullRespText + removeSpecialCharacters(response.Choices[0].Delta.Content)
 			fullRespText = fullRespText + removeSpecialCharacters(response.Choices[0].Delta.Content)
-			for sentence, rest, ok := forkSplitSentence(fullRespText); ok; sentence, rest, ok = forkSplitSentence(fullRespText) { // my-vector: no split at a '.' between digits (fork_split.go)
+			for sentence, rest, ok := forkSplitSentence(fullRespText); ok; sentence, rest, ok = forkSplitSentence(fullRespText) { // my-vector: no split inside numbers, hosts, ordinal dates (fork_split.go)
 				if rep.drop(sentence, rest, fullRespSlice, &fullfullRespText) { // my-vector: G2 (fork_followup.go)
 					fullRespText = rest
 					continue

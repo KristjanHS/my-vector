@@ -15,8 +15,9 @@ func TestForkSplitSentence(t *testing.T) {
 		{"Oota... nüüd", "Oota...", " nüüd"},
 		{`Ta ütles "jah." Siis`, `Ta ütles "jah."`, " Siis"},
 		{"Mis kell on?", "Mis kell on?", ""},
-		{"Aasta on 2026. Nüüd", "Aasta on 2026.", " Nüüd"}, // digit then space: a sentence end
-		{"Vaata city24.ee/kuulutus. Seal", "Vaata city24.ee/kuulutus.", " Seal"},
+		{"Aasta on 2026. Nüüd", "Aasta on 2026.", " Nüüd"},                       // digit then space: a sentence end
+		{"Vaata city24.ee/kuulutus. Seal", "Vaata city24.ee/kuulutus.", " Seal"}, // logged shape; delfi.ee guards the a-z clause
+		{"Ta sai 1. öösel auhinna. Siis", "Ta sai 1. öösel auhinna.", " Siis"},   // non-ASCII lowercase
 		{"Loe delfi.ee lehelt. Siis", "Loe delfi.ee lehelt.", " Siis"},
 		{"See oli 2. detsembril. Siis", "See oli 2. detsembril.", " Siis"},
 		{"nt. see", "nt.", " see"}, // only a digit's '.' joins a lowercase word

@@ -11,13 +11,11 @@ import (
 
 // forkSplitSentence cuts the first finished sentence off the LLM stream buffer (both stream loops
 // in kgsim.go and kgsim_cmds.go). Upstream split at the first '.' of any kind, so "kell 10.10" or
-// "3.14" became two spoken sentences ("kell 10." … "10."). Here a '.' between two digits is not a
-// sentence end, and a '.' after a digit at the end of the buffer waits for the next chunk, which
-// may bring the rest of the number. A sentence ends at ... .' ." . ? or !, and everything after it
-// stays in rest (upstream dropped text past a second separator in the same buffer); the loops
-// call it until no sentence is left, so a chunk with several sentences releases them all.
-// Not ends either: a '.' before a lowercase letter (city24.ee) or a digit's '.' before a lowercase
-// word (2. detsembril); a '.' at the buffer end, or a digit's '.' before only spaces, waits.
+// "3.14" became two spoken sentences ("kell 10." … "10."). Not ends here: a '.' between two digits,
+// a '.' before a-z (delfi.ee) or a digit's '.' before a lowercase word (2. detsembril); a '.' at the
+// buffer end, or a digit's '.' before only spaces, waits for the next chunk. A sentence ends at
+// ... .' ." . ? or !, and everything after it stays in rest (upstream dropped text past a second
+// separator in the same buffer); the loops call it until no sentence is left.
 func forkSplitSentence(buf string) (sentence, rest string, ok bool) {
 	s := strings.TrimLeftFunc(buf, unicode.IsSpace)
 	for i := 0; i < len(s); i++ {
@@ -60,7 +58,7 @@ func forkFlushHeld(chunks []string, tail string) (_ []string, _ string, held str
 }
 
 // forkCutTail is tail without its unfinished last sentence, for a reply the reply cap cut off
-// (finish_reason "length"). A '.' after a digit at the very end counts as a sentence end: no more
+// (finish_reason "length"). A '.' at the very end counts as a sentence end: no more
 // text is coming. With none (no sentence spoken yet) a tail with no finished sentence stays whole:
 // a fragment beats "no response".
 func forkCutTail(tail string, none bool) string {
@@ -70,7 +68,7 @@ func forkCutTail(tail string, none bool) string {
 		kept, buf = append(kept, s), r
 	}
 	if rest := strings.TrimSpace(buf); strings.HasSuffix(rest, ".") {
-		kept = append(kept, rest) // held by forkSplitSentence at a digit '.'
+		kept = append(kept, rest) // held by forkSplitSentence at the buffer end
 	}
 	if len(kept) == 0 && none {
 		return strings.TrimSpace(tail)
