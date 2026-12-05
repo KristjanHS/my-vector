@@ -35,9 +35,15 @@
 - Shut-up-sleep live (`2026-11-07-shut-up-sleep.md` (docs/plans/) 6.4, volume 1, after `make ship`): its 6.4 row; then `robot/openmic/probe.sh -m` et-EE + en-US → Stage 1 verdict, which re-cuts Stage 5.
 - Ship speed rung 2 live (`2026-11-08-ship-speed.md` (docs/plans/) 2.3 + Target): 3 server-lane `make ship` → its settings-gap awk ≤ 6 s per log and the Target one-liner (median push ≤ 33 s) exit 0; missed → pick rung 3 from that plan.
 
+- Mis-heard topic words can't be replayed (12-04: "kiibi" → "tiibi", "kiivi"; "otsi uudiseid" → "otsin kuiduseid"; "semikonduktor" 4 spellings): mic capture is off. `mkdir -p ~/projects/my-vector/robot/work/et-stt/mic` saves each ask's audio + transcript for the STT domain-hints item below; `rmdir` it to stop.
+
 ## Assistant-owed
 
 - ⚠ Voice fallback sends "" to TTS (`myvector voice fallback: tts 400 … non-empty string required`, search-news-quality C7) · `pkg/myvector/voice` · a unit test of the emptied sentence → no TTS call (`systematic-debugging` first).
+- Sentence split inside a source host and an et ordinal date (12-04 21:19 reply spoke "city24." / "ee/…" and "2." / "detsembril") · `ttr/fork_split.go` · a `forkSplitSentence` case per shape; a '.' at the buffer end would have to wait one delta.
+- OllamaEt opener on results that miss the ask's topic: mis-heard "tiibi tootjate uudised" kept 2 of 5 hits on "tootja"/"finants" alone and apertus invented a Tibet story (`chainprobe -search`, 12-05) · `search.Relevant` or `forkPrefillSet` · that ask replays to "ei leidnud".
+- apertus outside search agrees with a mis-heard term and reuses its previous reply ("semikondruktor on õige termin" ×3, 12-04 21:21–21:22; each ask alone answers "pooljuht", Claude Haiku 3/3) · the remembered chat on the `ollama-et` brain · `chainprobe -chained` on those 3 asks names "pooljuht".
+- et "otsin uudiseid …" (heard for "otsi uudiseid") is no search command: `search.Route` → none, the reply still opened "Värskete uudiste järgi" from the chat · `search/route.go` · "ma otsin oma võtmeid" must stay none.
 - STT domain hints (search-news-quality N8): faster-whisper `hotwords`/`initial_prompt` with market terms · `et-stt/server.py` · FLEURS et_ee WER no worse and "semikonduktor" heard in a recorded ask.
 
 - W11 answer face (`archive/2026-11-10-silent-wait-visuals.md` (docs/plans/) W11, user-ruled A): with commands on, play `TTSLoopAnimation` while he answers, paused during an LLM `{{playAnimation}}` cue; `anim.sh` its clips first.

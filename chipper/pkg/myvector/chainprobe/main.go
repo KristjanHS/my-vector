@@ -1,7 +1,7 @@
 // Command chainprobe replays a follow-up chain through the real chat request path (CreateAIReq → forkAIReq splices
 // the per-ESN remembered chat) without the robot, per arm × rep, one JSON line per call.
 //
-//	go run ./pkg/myvector/chainprobe -chain c.json [-chained] [-arms 0,S,Q,P,C,L,E] [-line text] [-reps 5] [-brain ollama:model] [-temp 0.4 -topp 0.9] -out o.jsonl   # from chipper/
+//	go run ./pkg/myvector/chainprobe -chain c.json [-chained] [-arms 0,S,Q,P,C,L,E] [-line text] [-reps 5] [-brain ollama:model] [-temp 0.4 -topp 0.9] [-search] -out o.jsonl   # from chipper/
 //
 // c.json: {"lang":"et-EE","history":[{"user":…,"assistant":…}],"turns":["ja.","mida?"]}. Each rep starts from the
 // history alone; -chained remembers each turn's own reply before the next turn. Arms: 0 = as saved; S = -temp, -topp
@@ -10,7 +10,8 @@
 // P = the saved ollama template with lineP (no speaking as the person, no invented past) right after that line;
 // C = the same with lineC (it speaks aloud, so it tells jokes, sings by saying the words, recites poems) there;
 // L = the same with -line there;
-// E = the et EstLLM brain. Like routeprobe, nothing under secrets/server/ is written (temp copies), web search is off.
+// E = the et EstLLM brain. Like routeprobe, nothing under secrets/server/ is written (temp copies), web search is off
+// unless -search keeps the saved provider (a news chain's replay; it spends quota).
 package main
 
 import (
@@ -82,6 +83,7 @@ func main() {
 	extra := flag.String("line", "", "arm L's prompt line, inserted after \""+strings.TrimSpace(lineQ)+"\"")
 	temp := flag.Float64("temp", 0.4, "arm S temperature, > 0 (0 would fall back to the Modelfile value)")
 	topP := flag.Float64("topp", 0.9, "arm S top_p, in (0, 1]")
+	withSearch := flag.Bool("search", false, "keep the saved web search on (spends provider quota)")
 	flag.Parse()
 	if *chainFile == "" || *out == "" || *reps < 1 || !(*temp > 0 && *temp < 10) || !(*topP > 0 && *topP <= 1) {
 		flag.Usage()
@@ -115,10 +117,12 @@ func main() {
 	logger.Init()
 	defer func() { os.RemoveAll(tmp) }() // reads tmp at exit: isolate() sets it below
 	isolate()
-	sc := search.LoadConfig()
-	sc.Provider = "off"
-	if err := search.Save(sc); err != nil {
-		die("search off: %v", err)
+	if !*withSearch {
+		sc := search.LoadConfig()
+		sc.Provider = "off"
+		if err := search.Save(sc); err != nil {
+			die("search off: %v", err)
+		}
 	}
 	vars.Init()
 	vars.CustomIntents, vars.CustomIntentsExist = nil, false
@@ -137,7 +141,8 @@ func main() {
 	}
 	pb := prompt.OllamaFor(c.Lang)
 	baseTmpl := prompt.Load().Live(pb)
-	if n := strings.Count(baseTmpl, lineQ); n != 1 {
+	needsQ := slices.ContainsFunc(arms, func(a string) bool { return strings.Contains("QPCL", a) })
+	if n := strings.Count(baseTmpl, lineQ); needsQ && n != 1 { // arms 0, S, E run on a template without the line (ollama-et)
 		die("arm Q: %q appears %d times in the live %s template, want 1", lineQ, n, pb)
 	}
 	enc := json.NewEncoder(f)
