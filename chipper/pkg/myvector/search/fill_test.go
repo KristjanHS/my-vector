@@ -251,7 +251,7 @@ func TestFillChain(t *testing.T) {
 	}
 	reset()
 	if got := Fill("latest news", nil, lang.English, prompt.Ollama, nil); got != NotFound(lang.English) || *nBad != 1 {
-		t.Errorf("failure cached: Fill = %q after %d calls", got, *nBad)
+		t.Errorf("not cached, queried again: Fill = %q after %d calls", got, *nBad)
 	}
 
 	old := Timeout
@@ -394,6 +394,38 @@ func TestFillNewsFallback(t *testing.T) {
 	chainConfig(t, "searxng", tav, kept)
 	if b := Fill(turn1, nil, lang.Estonian, prompt.Ollama, nil); !strings.Contains(b, "Chip stocks") || len(keptGot()) != 1 {
 		t.Errorf("kept news set: Fill = %q, searxng got %q, want it without a retry", b, keptGot())
+	}
+
+	var calls int
+	retryDown := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Query().Get("categories") == "news" {
+			w.Write([]byte(junk))
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(retryDown.Close)
+	down, _ := fakeSearch(t, 500, `{}`, 0)
+	chainConfig(t, "auto", down, retryDown.URL)
+	if b := Fill(turn1, nil, lang.Estonian, prompt.Ollama, nil); b != NotFound(lang.Estonian) || calls != 2 {
+		t.Errorf("news set empty, retry down: Fill = %q after %d searxng calls, want NotFound (searxng answered)", b, calls)
+	}
+}
+
+// TestFillSearxngOutage: an empty SearXNG set with unresponsive_engines is an outage, not an answer.
+func TestFillSearxngOutage(t *testing.T) {
+	down, _ := fakeSearch(t, 500, `{}`, 0)
+	for body, want := range map[string]string{
+		`{"results":[],"unresponsive_engines":[["google","CAPTCHA"]]}`: Unavailable(lang.Estonian),
+		`{"results":[],"unresponsive_engines":[]}`:                     NotFound(lang.Estonian),
+		`{"results":[]}`: NotFound(lang.Estonian),
+	} {
+		sx, _ := fakeSearch(t, 200, body, 0)
+		chainConfig(t, "auto", down, sx)
+		if got := Fill("mis on euro kurss?", nil, lang.Estonian, prompt.Ollama, nil); got != want {
+			t.Errorf("searxng %s: Fill = %q, want %q", body, got, want)
+		}
 	}
 }
 

@@ -119,8 +119,8 @@ func chain(c Config) []Provider {
 
 // Fill is the {search} block for sentence after the user's prev asks (newest first): a fresh cached block, else
 // Weather from Open-Meteo or Live / Recent over chain under one Timeout (a news ask races the chain under NewsTimeout
-// and merges, search-news-quality Q4/N9); "" for class None or Live / Recent with provider off, Unavailable when
-// every lookup failed.
+// and merges, search-news-quality Q4/N9); "" for class None or Live / Recent with provider off, NotFound when
+// a provider answered with no on-topic hit, Unavailable when none answered.
 func Fill(sentence string, prev []string, l, brain string, zone *time.Location) string {
 	class := Route(sentence, l)
 	c := LoadConfig()
@@ -203,7 +203,10 @@ func look(ctx context.Context, st *State, p Provider, q Query, l string) ([]Resu
 	if errors.Is(err, errNoResults) && q.News && p.Name() == "searxng" {
 		logf("myvector: search fallback", p.Name(), "keywords")
 		q.News = false
-		return lookOnce(ctx, st, p, q, l)
+		if rs, err2 := lookOnce(ctx, st, p, q, l); err2 == nil || errors.Is(err2, errNoResults) {
+			return rs, err2
+		}
+		return nil, err // the news lookup answered; a failed retry is not an outage
 	}
 	return rs, err
 }

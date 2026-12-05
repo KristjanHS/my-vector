@@ -104,7 +104,10 @@ func (p Tavily) Search(ctx context.Context, q Query, _ string, n int) ([]Result,
 
 // Search asks SearXNG in English for news and on an English turn, in Estonian otherwise (search-news-quality Q3).
 func (p Searxng) Search(ctx context.Context, q Query, l string, n int) ([]Result, error) {
-	var r struct{ Results []hit }
+	var r struct {
+		Results      []hit
+		Unresponsive []json.RawMessage `json:"unresponsive_engines"` // [engine, reason] pairs
+	}
 	ql := "en"
 	if !q.News && l == lang.Estonian {
 		ql = "et"
@@ -120,6 +123,9 @@ func (p Searxng) Search(ctx context.Context, q Query, l string, n int) ([]Result
 	}
 	if err := do(req, &r); err != nil {
 		return nil, err
+	}
+	if len(r.Results) == 0 && len(r.Unresponsive) > 0 { // every engine failed: an outage, not an empty answer
+		return nil, fmt.Errorf("%s: no engine answered: %s", req.URL.Host, r.Unresponsive[0])
 	}
 	return results(r.Results, n), nil
 }
