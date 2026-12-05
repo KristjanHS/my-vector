@@ -1,6 +1,7 @@
 # Backlog
 
 ## OWED[USER]
+- README face photo (`2026-12-04-readme-face-photo.md (docs/plans/)` Stages 4–5): at the robot, Claude fires a silent `fork_caption` → readable at ~40 cm (õ š ž)?; ask one ET question (sound: quiet status ≠ 3, then `robot/quiet/scan.sh '<t>'` exits 0) → caption stays up through an answer > 4 s; then the burst photo per the plan's Stage 5.
 - connman ignores tailscale0 live (`2026-12-05-connman-ignore-tailscale0.md (docs/plans/archive/)` row 3): robot on the home LAN, after `make ship`, over LAN ssh `systemctl restart connman; sleep 5; ip -o -4 addr show tailscale0 | grep -q inet`, then `robot/tailscale/doctor.sh` exits 0; fails → `doctor.sh --heal`, keep its `was:` line.
 - Voice stream split live listen (`2026-11-12-ai-debt-sweep.md (docs/plans/)` Stage 4.1): `make ship`, quiet status ≠ 3, ask before sound; one PC-voice answer plays whole, no cut or stutter, and "hey vector" mid-answer stops it; `robot/quiet/scan.sh '<t>'` exits 0.
 - Shared page CSS eyeball (`2026-11-12-ai-debt-sweep.md (docs/plans/)` Stage 3.3): after `make ship`, open `/myvector/voice`, `/myvector/prompt`, `/myvector/wifi` in light and dark — colours, buttons, cards and the sticky top bar look as before.

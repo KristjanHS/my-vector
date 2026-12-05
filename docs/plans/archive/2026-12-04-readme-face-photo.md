@@ -1,6 +1,6 @@
 # README photo: Vector's face showing what my-vector adds
 
-Status: PLANNED (2026-12-04). Replaces the borrowed Commons photo (`docs/images/vector.jpg`, CC BY credit line in README) with my own shot.
+Status: ✅ SHIPPED (Stages 1–3 in ship/20261204-1858-5a2b59b, smoke A2 ok). Stage 4 eyeball + Stage 5 photo → `docs/backlog.md` §OWED[USER].
 
 ## Goal
 
