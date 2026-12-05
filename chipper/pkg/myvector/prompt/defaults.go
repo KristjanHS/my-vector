@@ -105,7 +105,12 @@ func SpeechBlock(brain string) string {
 			"Sinu vastus loetakse valjult ette: kirjuta kellaajad ja kuupäevad numbritega, kõik muud arvud sõnadega " +
 			"ja kasuta tavalisi kirjavahemärke, aga mitte markdowni, emotikone ega loendeid."
 	}
-	return "The user's words come from speech-to-text and may be misheard; go with the most likely meaning. " +
+	heard := "The user's words come from speech-to-text and may be misheard; go with the most likely meaning. "
+	if brain == Claude {
+		// et-brain-replay R9: Haiku kept a mis-heard "semikondaktor" as a word in 5 of 6 replies.
+		heard += "Never repeat a misheard word in your reply; use the real word it stands for. "
+	}
+	return heard +
 		"Your reply is spoken aloud: write times and dates as digits and every other number as words, use normal punctuation, " +
 		"and no markdown, emoji or lists."
 }
