@@ -1,6 +1,6 @@
 # et brain replay: root causes and fixes
 
-**Status**: ⏳ Stage 4: R7 decision owed, then Stage 5. R0 shipped (`search.NotFound`); R1, R2, R4, R5, R6, R12, R9 committed. Replies and logs: `robot/work/haiku-et/` (`*.jsonl` Haiku,
+**Status**: ✅ SHIPPED in code (unshipped to the robot until the next `make ship`). R0–R12 fixed or ruled; the junk page text read aloud in `r7-news.jsonl` is a `backlog.md` (docs/) line. Replies and logs: `robot/work/haiku-et/` (`*.jsonl` Haiku,
 `*-estllm.jsonl` + `.log` local model with search lines and prompts).
 
 Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/myvector/chainprobe -chain ../robot/work/haiku-et/<set>.json [-chained] -search -arms 0,E -brain claude:claude-haiku-5-5`
@@ -15,7 +15,7 @@ Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/m
 | R11 | local model, "kes on Eesti peaminister?": "Lauri Läänemets" after R5 | replayed: its 3 hits hold no PM name (an err.ee headline quotes Läänemets); Haiku reads "Kristen Michal" from hit 4 | ruled: leave; 5 hits named Michal 0 of 3 (`r11-five.jsonl`) · — | `r5.json` arm E turn 1 names Michal |
 | R12 | "otsi Eesti rahvaarv", "mis toimub täna Eestis?": every English hit dropped, reply NotFound | review probe: the only non-generic word is a verb or untranslated noun, so "estonia" no longer counts | ruled: "toimu…" is a cue word (and "yesterday", as "eile" already is: review found "mis toimus eile Eestis?" failing the same way) and "rahvaarv" translates to "population"; no retry with generic words (it brings the R2 hits back) · `search.cueWord`, `lexicon` | `TestRelevant` rows "toimub is a cue, so eestis counts", "a translated noun matches the English hit", "yesterday is a cue like eile" |
 | R6 | local model, "mis kell on Tokyos?": "umbes 2 tundi ees", "kuuskümmend kuus tundi" (Haiku 3 of 3 right) | verified: no lookup, the model computes from the prompt's Tallinn time | ruled: canned reply from Go time zones for a fixed ~25-city table (unlisted place → the model), worded "Tokyos on kell 17:58, seitse tundi meist ees." · `forkClockReply`, `forkCannedSet` | `TestForkCannedClock` |
-| R7 | local model news replies run 4–6 sentences; 2 of 40 hit the cap mid-sentence | not investigated; still seen after R4 (`r4-news.jsonl`, 10 replies, run before R5: 3 over 600 characters, 1 ended by the token cap) although `SearchWrap` asks for 2–3 sentences | [USER DECISION] cut the reply in Go after N sentences, reword the Ollama line, or leave · `prompt.ReplyCap`, `prompt.SearchWrap` | — |
+| R7 | local model news replies run 4–6 sentences; 2 of 40 hit the cap mid-sentence | not investigated; replayed after R5 (`r7-news.jsonl`, `news.json` arm E, 2 reps, 10 replies): 0 ended by the token cap, longest 495 characters, 6 of 10 over three sentences although `SearchWrap` asks for 2–3 | ruled: leave · — | — |
 | R8 | "otsin kuiduseid …" (said: "otsi uudiseid") runs no search | STT mis-hearing; `otsin` is no command by design | `backlog.md` (docs/) mic-capture and STT-hotwords lines | — |
 | R9 | Haiku: 5 of 40 replies with an Estonian slip (in the raw model output); mis-heard "semikondaktor" kept as a word in 5 of 6 | model behaviour; a Claude prompt line is the only lever | ruled: one Claude-only line in the speech block ("Never repeat a misheard word …"), kept because the replay met the rule (a mis-heard form in at most 2 of 6); the Estonian slips stay · `prompt.SpeechBlock` | `chain.json -chained -arms 0 -reps 2` on Haiku, turns 5–7: a mis-heard form ("semikondaktor", "semikond", "semikondruktor", "semikondukor") in 2 of 6 replies (`r9-line.jsonl`; 5 of 6 before, `chain.jsonl`); it now says "semikonduktor" beside "pooljuht" |
 | R10 | Haiku, "otsi." right after a news reply: asks back or promises to search | verified: the lookup ran on the same topic and returned the same hits; the ask names nothing new | ruled not a defect | — |
@@ -25,5 +25,5 @@ Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/m
 1. R1 — code + tests, then replay `chain.json -chained` turn 3 on both brains.
 2. R2 — matched-word log line (`search kept`), `searchbench -news -gate/-show/-asks`, the ruled gate.
 3. R4, R5, R6 — one commit each, each replayed on arm E.
-4. R7 [USER DECISION] (still seen after R4); R3, R11, R12, R9 ruled.
+4. R3, R7, R9, R11, R12 ruled.
 5. `make check`, code review of the range, archive.
