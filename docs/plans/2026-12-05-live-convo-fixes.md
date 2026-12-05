@@ -1,6 +1,6 @@
 # Live conversations 2026-12-05: failures, root causes, fixes
 
-**Status**: staged, nothing fixed yet. Source: `journalctl -u wire-pod --since 2026-12-05` (25 asks, 09:33–16:42, all `et-EE`). Earlier sessions today replayed only the probe sets in `robot/work/haiku-et/`; none of these live turns had been analysed (the 16:42 news turn got one line in the away-hotspot plan).
+**Status**: Stages 1–4 done; 5–7 open. Source: `journalctl -u wire-pod --since 2026-12-05` (25 asks, 09:33–16:42, all `et-EE`). Earlier sessions today replayed only the probe sets in `robot/work/haiku-et/`; none of these live turns had been analysed (the 16:42 news turn got one line in the away-hotspot plan).
 
 Builds in play: 09:33 on an older build (Haiku brain); 09:35–09:59 on `98e33c4`; 14:23 on `d3800c2`; 15:33 on `a9a30bd`; 16:41 on `a4035a7`. All the et-brain replay fixes (R1–R12) except R1/R2 landed after the morning run, so every row below was checked against **HEAD `e794003`** by a scratch call of `search.Route`/`RouteAfter`/`NewsAsk`/`followQuery` and by reading the code. "verified" = reproduced at HEAD or read in the code/trace; "hypothesis" = replay first.
 
@@ -41,8 +41,8 @@ Not failures: 09:49 weather (intent served), 09:57 omelette milk question, 16:41
 
 1. L1 (largest win: 3 of 6 search asks failed this way), then replay L1's asks.
 2. L2a, L3, L4, L5, L6: routing table and test rows only.
-3. L8 (done, b6b968d); L7(b)(c) next.
-4. L13, L12, L10 (split and prompt).
+3. done: L8 b6b968d, L7(b)(c) 1b5712e.
+4. done 135b0a0 (L10 Go-side only: the 3-sentence template line missed ≤ 3 in both arms, dropped).
 5. Replays: L2b, L11, L15; rule each.
 6. L9 (Q2), Q1 phrases, L14 sound test (Q4).
 7. Code review of the range, archive this plan.
