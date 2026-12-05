@@ -16,13 +16,18 @@ func TestForkSplitSentence(t *testing.T) {
 		{`Ta ütles "jah." Siis`, `Ta ütles "jah."`, " Siis"},
 		{"Mis kell on?", "Mis kell on?", ""},
 		{"Aasta on 2026. Nüüd", "Aasta on 2026.", " Nüüd"}, // digit then space: a sentence end
+		{"Vaata city24.ee/kuulutus. Seal", "Vaata city24.ee/kuulutus.", " Seal"},
+		{"Loe delfi.ee lehelt. Siis", "Loe delfi.ee lehelt.", " Siis"},
+		{"See oli 2. detsembril. Siis", "See oli 2. detsembril.", " Siis"},
+		{"nt. see", "nt.", " see"}, // only a digit's '.' joins a lowercase word
+		{"Tere. ", "Tere.", " "},
 	} {
 		s, r, ok := forkSplitSentence(c.buf)
 		if !ok || s != c.sentence || r != c.rest {
 			t.Errorf("forkSplitSentence(%q) = %q, %q, %v; want %q, %q", c.buf, s, r, ok, c.sentence, c.rest)
 		}
 	}
-	for _, buf := range []string{"Kell on 10.", "Kell on 10.1", "Pii on 3", "  "} {
+	for _, buf := range []string{"Kell on 10.", "Kell on 10.1", "Pii on 3", "  ", "Vaata city24.", "Loe delfi.", "Oli 2. ", "Tere."} {
 		if s, r, ok := forkSplitSentence(buf); ok {
 			t.Errorf("forkSplitSentence(%q) = %q, %q, true; want held", buf, s, r)
 		}
@@ -101,6 +106,8 @@ func TestForkStreamKeepsNumbers(t *testing.T) {
 		{[]string{"Tere", ".", " Aasta on 2026", "."}, []string{"Tere.", "Aasta on 2026."}}, // held to EOF, then flushed
 		{[]string{"Kell on 10", ".", "10", "."}, []string{"Kell on 10.10."}},
 		{[]string{"Tere. Kuidas läheb? Hästi! Jah.", " Ok", "."}, []string{"Tere.", "Kuidas läheb?", "Hästi!", "Jah.", "Ok."}},
+		{[]string{"Vaata city24", ".", "ee/x", ". See oli 2", ".", " ", "detsembril", "."},
+			[]string{"Vaata city24.ee/x.", "See oli 2. detsembril."}},
 	} {
 		if got := forkStream(c.chunks...); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("forkStream(%q) = %q, want %q", c.chunks, got, c.want)

@@ -3,6 +3,8 @@ package wirepod_ttr
 import (
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 )
@@ -14,19 +16,24 @@ import (
 // may bring the rest of the number. A sentence ends at ... .' ." . ? or !, and everything after it
 // stays in rest (upstream dropped text past a second separator in the same buffer); the loops
 // call it until no sentence is left, so a chunk with several sentences releases them all.
+// Not ends either: a '.' before a lowercase letter (city24.ee) or a digit's '.' before a lowercase
+// word (2. detsembril); a '.' at the buffer end, or a digit's '.' before only spaces, waits.
 func forkSplitSentence(buf string) (sentence, rest string, ok bool) {
-	s := strings.TrimSpace(buf)
+	s := strings.TrimLeftFunc(buf, unicode.IsSpace)
 	for i := 0; i < len(s); i++ {
 		end := 0
 		switch s[i] {
 		case '?', '!':
 			end = i + 1
 		case '.':
+			after := strings.TrimLeftFunc(s[i+1:], unicode.IsSpace)
+			digit := i > 0 && forkIsDigit(s[i-1])
 			switch {
 			case strings.HasPrefix(s[i:], "..."):
 				end = i + 3
-			case i > 0 && forkIsDigit(s[i-1]) && (i+1 == len(s) || forkIsDigit(s[i+1])):
-				continue // 10.10, 3.14 — or a number still streaming in
+			case i+1 == len(s), digit && (after == "" || forkIsDigit(s[i+1]) || forkStartsLower(after)),
+				s[i+1] >= 'a' && s[i+1] <= 'z':
+				continue // 10.10, city24.ee, 2. detsembril — or one still streaming in
 			case i+1 < len(s) && (s[i+1] == '\'' || s[i+1] == '"'):
 				end = i + 2
 			default:
@@ -108,3 +115,8 @@ func forkSignalHeld(speakReady chan string, held string) {
 }
 
 func forkIsDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+func forkStartsLower(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	return unicode.IsLower(r)
+}
