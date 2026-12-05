@@ -104,12 +104,21 @@ var pointer = map[string]bool{"seda": true, "sellest": true, "selle": true, "vii
 	"it": true, "that": true, "this": true, "more": true}
 
 var numeral = map[string]bool{"üks": true, "kaks": true, "kolm": true, "neli": true, "viis": true, "kuus": true,
-	"seitse": true, "kaheksa": true, "üheksa": true, "kümme": true, "esimene": true, "teine": true, "kolmas": true,
+	"seitse": true, "kaheksa": true, "üheksa": true, "kümme": true,
 	"one": true, "two": true, "three": true, "four": true, "five": true, "six": true, "seven": true, "eight": true,
-	"nine": true, "ten": true, "first": true, "second": true, "third": true}
+	"nine": true, "ten": true}
+
+// ordinal is a form list, not stems: "teis" would take "teisipäev".
+var ordinal = map[string]bool{"esimene": true, "esimese": true, "esimest": true, "esimesest": true, "esimesele": true,
+	"teine": true, "teise": true, "teist": true, "teisest": true, "teisele": true,
+	"kolmas": true, "kolmanda": true, "kolmandat": true, "kolmandast": true, "kolmandale": true,
+	"first": true, "second": true, "third": true}
+
+// trailing words may follow a pointer in a cue-less ask ("räägi sellest veel"); alone they point at nothing.
+var trailing = map[string]bool{"veel": true, "lähemalt": true, "täpsemalt": true, "rohkem": true, "more": true}
 
 func isNumeral(w string) bool {
-	return numeral[w] || strings.Trim(w, "0123456789") == ""
+	return numeral[w] || ordinal[w] || strings.Trim(w, "0123456789") == ""
 }
 
 // numberAt: toks[i] starts "number N" / "nr N".
@@ -141,6 +150,28 @@ func refersBack(sentence string) bool {
 	return false
 }
 
+// points: a cue-less sentence names an earlier ask: an ordinal, "number N", or a pointer other than "more" with only
+// trailing words after it.
+func points(sentence string) bool {
+	toks := tokens(sentence)
+	for i, w := range toks {
+		if ordinal[w] || numberAt(toks, i) {
+			return true
+		}
+		if !pointer[w] || w == "more" {
+			continue
+		}
+		after := false
+		for _, n := range toks[i+1:] {
+			after = after || !(stop[n] || pointer[n] || isNumeral(n) || trailing[n])
+		}
+		if !after {
+			return true
+		}
+	}
+	return false
+}
+
 // rest is content without pointers and "number N".
 func rest(sentence string) []string {
 	var out []string
@@ -159,40 +190,63 @@ func rest(sentence string) []string {
 // maxOwn caps the asking sentence's own words in a carried query; the topic fills the rest of maxKeywords.
 const maxOwn = 3
 
-// followQuery is sentence's Query; when it refers back, prefixed with topic: the rest of the newest of at most two
-// prev asks (newest first) that Route sends to search for l (R7). topic is "" when nothing is carried.
-func followQuery(sentence string, prev []string, l string) (q Query, topic string) {
-	q = Query{Text: Keywords(sentence), News: IsNews(sentence)}
-	if !refersBack(sentence) {
-		return q, ""
+// carried is the prev ask sentence takes its topic from, "" for none: the newest of at most two (newest first) that
+// Route sends to search for l (R7). A cue-less sentence must point (points) and never takes a Weather ask.
+func carried(sentence string, prev []string, l string) string {
+	cueless := Route(sentence, l) == None
+	if (cueless && !points(sentence)) || (!cueless && !refersBack(sentence)) {
+		return ""
 	}
 	for i, p := range prev {
 		if i == 2 {
 			break
 		}
-		t := rest(p)
-		if len(t) == 0 || Route(p, l) == None {
-			continue
+		if c := Route(p, l); len(rest(p)) > 0 && c != None && !(cueless && c == Weather) {
+			return p
 		}
-		var own []string
+	}
+	return ""
+}
+
+// RouteAfter is Route, and for a cue-less sentence the class of its carried prev ask.
+func RouteAfter(sentence string, prev []string, l string) Class {
+	if c := Route(sentence, l); c != None {
+		return c
+	}
+	if p := carried(sentence, prev, l); p != "" {
+		return Route(p, l)
+	}
+	return None
+}
+
+// followQuery is sentence's Query, prefixed with topic, the rest of its carried prev ask; a cue-less sentence adds
+// no words of its own. topic is "" when nothing is carried.
+func followQuery(sentence string, prev []string, l string) (q Query, topic string) {
+	q = Query{Text: Keywords(sentence), News: IsNews(sentence)}
+	p := carried(sentence, prev, l)
+	if p == "" {
+		return q, ""
+	}
+	t := rest(p)
+	var own []string
+	if Route(sentence, l) != None {
 		for _, w := range rest(sentence) {
 			if !slices.Contains(t, w) && len(own) < maxOwn {
 				own = append(own, w)
 			}
 		}
-		if k := maxKeywords - len(own); len(t) > k {
-			t = t[:k]
-		}
-		q.Text = strings.Join(append(slices.Clone(t), own...), " ")
-		q.News = q.News || IsNews(p)
-		return q, strings.Join(t, " ")
 	}
-	return q, ""
+	if k := maxKeywords - len(own); len(t) > k {
+		t = t[:k]
+	}
+	q.Text = strings.Join(append(slices.Clone(t), own...), " ")
+	q.News = q.News || IsNews(p)
+	return q, strings.Join(t, " ")
 }
 
 // NewsAsk: Fill takes sentence (after prev) for l as a news web lookup (Live / Recent with its query's News).
 func NewsAsk(sentence string, prev []string, l string) bool {
-	if c := Route(sentence, l); c != Live && c != Recent {
+	if c := RouteAfter(sentence, prev, l); c != Live && c != Recent {
 		return false
 	}
 	q, _ := followQuery(sentence, prev, l)

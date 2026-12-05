@@ -121,7 +121,7 @@ func forkWaitGet(esn string) *forkWaiter {
 // forkSearching is forkAIReq's forkSearch under the search face (W12): only a sentence search.Route sends to a
 // lookup shows it, and the wait is back on think once the lookup returns.
 func forkSearching(esn, last, l, brain string, prev []string) string {
-	if w := forkWaitGet(esn); w != nil && search.Route(last, l) != search.None {
+	if w := forkWaitGet(esn); w != nil && search.RouteAfter(last, prev, l) != search.None {
 		w.Set(forkWaitSearch) // one waiter both ways: a later turn's wait is never the one set back
 		defer w.Set(forkWaitThink)
 	}

@@ -474,6 +474,13 @@ func TestFillFollowUp(t *testing.T) {
 	if n := news(); len(n) != 4 || !strings.Contains(strings.ToLower(n[2]+n[3]), "nvidia") {
 		t.Errorf("the same follow-up on another topic sent %q, want a second, uncached query", bodies)
 	}
+	Fill("räägi esimesest lähemalt.", []string{incident}, lang.Estonian, prompt.Ollama, nil)
+	if n := news(); len(n) != 6 || !strings.Contains(n[4], "semiconductor") || !strings.Contains(n[5], "semiconductor") {
+		t.Fatalf("cue-less ordinal follow-up sent %q, want one query with the topic", bodies)
+	}
+	if got := Fill("aitäh.", []string{incident}, lang.Estonian, prompt.Ollama, nil); got != "" || len(news()) != 6 {
+		t.Errorf("aitäh after a news ask = %q, sent %q, want no lookup", got, bodies)
+	}
 }
 
 // TestFillRelevance: a provider whose results share no stem with the ask counts as no results (search-news-quality

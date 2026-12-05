@@ -118,6 +118,47 @@ func TestFollowQuery(t *testing.T) {
 	}
 }
 
+func TestRouteAfter(t *testing.T) {
+	const weather = "mis ilm Tartus on?"
+	if Route(weather, "et-EE") != Weather || Route(incident, "et-EE") == None {
+		t.Fatal("case precondition: weather / incident classes")
+	}
+	for _, c := range []struct {
+		sentence string
+		prev     []string
+		carry    bool
+	}{
+		{"räägi esimesest lähemalt.", []string{incident}, true},
+		{"räägi sellest veel.", []string{incident}, true},
+		{"räägi teisest lähemalt.", []string{"aitäh.", incident}, true},
+		{"räägi sellest lähemalt.", []string{weather, incident}, true},
+		{"räägi sellest lähemalt.", []string{weather}, false},
+		{"räägi esimesest lähemalt.", []string{"aitäh.", "kuidas sul läheb?", incident}, false},
+		{"räägi esimesest lähemalt.", nil, false},
+		{"aitäh.", []string{incident}, false},
+		{"räägi lähemalt.", []string{incident}, false},
+		{"mis sa rohkem tead?", []string{incident}, false},
+		{"tell me more", []string{incident}, false},
+		{"teisipäeval lähen linna", []string{incident}, false},
+		{"mis selle nimi on?", []string{incident}, false},
+	} {
+		if Route(c.sentence, "et-EE") != None {
+			t.Errorf("Route(%q) is not None (case precondition)", c.sentence)
+		}
+		want := None
+		if c.carry {
+			want = Route(incident, "et-EE")
+		}
+		q, topic := followQuery(c.sentence, c.prev, "et-EE")
+		if got := RouteAfter(c.sentence, c.prev, "et-EE"); got != want || (topic != "") != c.carry {
+			t.Errorf("%q after %q: class %v topic %q, want %v", c.sentence, c.prev, got, topic, want)
+		}
+		if c.carry && q.Text != "present news semiconductors financial" {
+			t.Errorf("%q after %q: query %q, want the topic alone", c.sentence, c.prev, q.Text)
+		}
+	}
+}
+
 func TestRelevant(t *testing.T) {
 	junk := []Result{ // the 2026-11-11 turn-2 set (search-news-quality incident)
 		{Title: "Räägime asjast", Snippet: "YouTube"},

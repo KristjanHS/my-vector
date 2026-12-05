@@ -122,7 +122,7 @@ func chain(c Config) []Provider {
 // and merges, search-news-quality Q4/N9); "" for class None or Live / Recent with provider off, NotFound when
 // a provider answered with no on-topic hit, Unavailable when none answered.
 func Fill(sentence string, prev []string, l, brain string, zone *time.Location) string {
-	class := Route(sentence, l)
+	class := RouteAfter(sentence, prev, l)
 	c := LoadConfig()
 	if class == None || (class != Weather && c.Provider == "off") {
 		return ""

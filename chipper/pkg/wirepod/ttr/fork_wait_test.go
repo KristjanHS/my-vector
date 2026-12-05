@@ -481,10 +481,12 @@ func TestForkSearchingFace(t *testing.T) {
 	t.Cleanup(func() { forkSearch, forkSilentWaitOn = oldSearch, oldOn })
 	for _, c := range []struct {
 		sentence string
+		prev     []string
 		face     string
 	}{
-		{"search for news about semiconductors", forkWaitSearchFace},
-		{"tell me a joke", forkWaitAnim[forkWaitThink]},
+		{"search for news about semiconductors", nil, forkWaitSearchFace},
+		{"tell me a joke", nil, forkWaitAnim[forkWaitThink]},
+		{"tell me about the first one", []string{"search for news about semiconductors"}, forkWaitSearchFace},
 	} {
 		b := &waitBot{controlBot: &controlBot{}}
 		robot := &vector.Vector{Conn: b}
@@ -500,7 +502,7 @@ func TestForkSearchingFace(t *testing.T) {
 			during = b.played()[n+1:] // the play running at the switch may still be the old face
 			return ""
 		}
-		forkSearching("w12", c.sentence, lang.English, "claude", forkPrevAsks("w12"))
+		forkSearching("w12", c.sentence, lang.English, "claude", c.prev)
 		n := len(b.played())
 		b.waitPlays(t, n+3)
 		after := b.played()[n+1:]
