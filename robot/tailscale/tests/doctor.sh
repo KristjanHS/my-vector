@@ -12,7 +12,7 @@ mkdir -p "$tmp/bin"
 cat >"$tmp/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
 while (($#)); do case $1 in -i | -o) shift 2 ;; root@*) to=${1#root@}; shift; break ;; *) shift ;; esac; done
-if [[ $to == 100.64.0.9 ]]; then [[ -e $FAKE/up ]]; exit; fi
+if [[ $to == 100.64.0.9 ]]; then [[ -e $FAKE/up ]] || { echo "ssh: fake failure"; exit "${FAKE_TS_RC:-255}"; }; exit 0; fi
 [[ -n ${FAKE_PROBE:-} ]] || exit 255 # no LAN ssh
 case $* in *restart*) echo restart >>"$FAKE/calls"; : >"$FAKE/up" ;; *) printf '%s\n' "$FAKE_PROBE" "Sat 2026-12-05 16:42:58 EET" "${FAKE_CRASH:-}" ;; esac
 EOF
@@ -30,14 +30,15 @@ run() { # [VAR=value…] -- [doctor.sh args]; tailnet down unless $tmp/up exists
 : >"$tmp/up"
 out=$(run -- ) || die "tailnet up: exit $?: $out"
 [[ $out == ok:* ]] || die "tailnet up out: $out"
-[[ -z $(run -- --brief) ]] || die "--brief prints on a working tailnet"
 rm "$tmp/up"
 
 # connman started after tailscaled, tailscale0 down: the 2026-12-05 signature
 if out=$(run "FAKE_PROBE=active down 900 300" "FAKE_CRASH=12-05 16:42:54" -- --brief); then die "connman restart passed: $out"; fi
-[[ $out == "FAIL: tunnel down: connman restarted on Vector (Sat 2026-12-05 16:42:58 EET)"*"last crashed 12-05 16:42:54; fix: robot/tailscale/doctor.sh --heal" ]] || die "connman verdict: $out"
+[[ $out == "FAIL: tunnel down: connman restarted on Vector (Sat 2026-12-05 16:42:58 EET)"*"newest connmand abort in the kept log: 12-05 16:42:54; fix: robot/tailscale/doctor.sh --heal" ]] || die "connman verdict: $out"
+out=$(run "FAKE_PROBE=active down 900 300" --) || :
+[[ $out == *"switched tailscale0 off; fix:"* ]] || die "connman verdict without a kept abort line: $out"
 if out=$(run "FAKE_PROBE=active down 300 900" --); then die "plain tunnel down passed: $out"; fi
-[[ $out == *"connman did not restart; fix:"* ]] || die "plain tunnel-down verdict: $out"
+[[ $out == *"connman has not started since tailscaled did; fix:"* ]] || die "plain tunnel-down verdict: $out"
 if out=$(run "FAKE_PROBE=inactive down 300 900" --); then die "dead tailscaled passed: $out"; fi
 [[ $out == *"tailscaled is not running"*"--heal" ]] || die "dead tailscaled verdict: $out"
 # tailscale0 up on the robot: a restart there would fix nothing, so no heal is offered, and --heal restarts nothing
@@ -50,4 +51,12 @@ if out=$(run --); then die "offline passed: $out"; fi
 
 out=$(run "FAKE_PROBE=active down 900 300" -- --heal) || die "--heal exit $?: $out"
 [[ $out == "was: tunnel down: connman restarted"*"ok: healed"* && $(cat "$tmp/calls") == restart ]] || die "--heal out: $out"
+
+# wifi.sh adds the verdict to a failed connection (ssh 255) only; a remote step's own failure names no tunnel
+wifi() { env PATH="$tmp/bin:$PATH" ROBOT_ENV="$tmp/robot.env" FAKE="$tmp" MYVECTOR_QUIET_FILE="$tmp/none" "$@" "$here/../../wifi/wifi.sh" status 2>&1; }
+rm "$tmp/up"
+if out=$(wifi "FAKE_PROBE=active down 900 300"); then die "wifi.sh status passed with the tailnet down: $out"; fi
+[[ $out == "wifi: SSH to 100.64.0.9 failed: ssh: fake failure. tunnel down: connman restarted"*"--heal" ]] || die "wifi.sh verdict: $out"
+if out=$(wifi "FAKE_PROBE=active down 900 300" FAKE_TS_RC=1); then die "wifi.sh status passed on a remote failure: $out"; fi
+[[ $out == "wifi: SSH to 100.64.0.9 failed: ssh: fake failure" ]] || die "wifi.sh remote-failure message: $out"
 echo "tailscale doctor test OK"

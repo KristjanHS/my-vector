@@ -42,7 +42,7 @@ const (
 // RoamEvery is how often Roam asks wifi.sh roam (a ~4 s scan on the robot).
 var RoamEvery = 3 * time.Minute
 
-// Timeout bounds one wifi.sh run (list scans ~4 s; its SSH ConnectTimeout is 8 s).
+// Timeout bounds one wifi.sh run (list scans ~4 s; its SSH ConnectTimeout is 8 s, then doctor.sh --brief asks over the LAN: 3 s ssh + 1 s ping).
 var Timeout = 20 * time.Second
 
 // Run runs wifi.sh args with stdin and returns its stdout, stderr and exit code (-1: it did not run); tests replace it.
