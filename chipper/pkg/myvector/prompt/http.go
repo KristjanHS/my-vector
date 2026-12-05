@@ -181,4 +181,4 @@ func PreviewHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // PageHandler serves the editor page at PageURL.
-var PageHandler = webkit.Page(page)
+var PageHandler = webkit.Page(webkit.Styled(page))

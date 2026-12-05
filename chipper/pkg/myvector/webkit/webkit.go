@@ -2,6 +2,8 @@
 package webkit
 
 import (
+	"bytes"
+	_ "embed"
 	"encoding/json"
 	"mime"
 	"net/http"
@@ -34,4 +36,15 @@ func Page(html []byte) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(html)
 	}
+}
+
+//go:embed base.css
+var baseCSS []byte
+
+// basePlaceholder is the line a page's <style> opens with; Styled swaps it for base.css.
+const basePlaceholder = "    /*webkit:base*/\n"
+
+// Styled is html with the shared base.css in place of its placeholder (no extra route for webauth to exempt).
+func Styled(html []byte) []byte {
+	return bytes.Replace(html, []byte(basePlaceholder), baseCSS, 1)
 }

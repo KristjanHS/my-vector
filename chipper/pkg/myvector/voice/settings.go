@@ -432,4 +432,4 @@ func DemoHandler(robotFor func(*http.Request) (context.Context, *vector.Vector, 
 }
 
 // PageHandler serves the settings page at SettingsPage.
-var PageHandler = webkit.Page(page)
+var PageHandler = webkit.Page(webkit.Styled(page))

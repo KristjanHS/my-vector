@@ -267,4 +267,4 @@ func run(ctx context.Context, stdin string, args ...string) (string, string, int
 }
 
 // PageHandler serves the page at Page.
-var PageHandler = webkit.Page(page)
+var PageHandler = webkit.Page(webkit.Styled(page))
