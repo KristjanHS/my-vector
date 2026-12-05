@@ -28,12 +28,14 @@ Replay tool: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./
 
 Not failures: 09:49 weather (intent served), 09:57 omelette milk question, 16:41 time. Network drops at 09:52 (voice dial to the robot timed out) and 16:42 are the tailnet-down-after-connman-restart bug (`cddb907`); its live check is already `docs/backlog.md` line 5. To confirm 09:52, check the robot's 09:51 journal for a connman restart.
 
-## Questions for the user (ask in the first turn of the fix session)
+## Rulings (2026-12-05)
 
-- Q1: "pideva kuulamise režiim" (continuous listening mode, 09:52): did you mean a mode to switch on, i.e. follow-up always on? Nothing like it exists; the model explained the phrase. Feature or drop?
-- Q2: L9, a Go-side "repeat that" command: build it or leave it?
-- Q3: L7(a), OK to read the memory store and remove the bogus fact?
-- Q4: L14, OK for one wake-word barge-in sound test?
+| id | ruling | edit site |
+|---|---|---|
+| Q1 | build: voice toggle "pidev kuulamine sisse" keeps follow-up armed after every reply; "lõpeta" turns it off | follow-up decider, `fork_canned.go` |
+| Q2 | build L9: "korda"/"mida sa ütlesid" → newest reply; "lõpuosa" → its last 2 sentences; no LLM call | `fork_canned.go` |
+| Q3 | read `myvectorMemory.json`, remove the fact via the store API | memory store |
+| Q4 | one wake-word barge-in sound test at Stage 6 (quiet lock + `scan.sh`) | — |
 
 ## Stages (one commit each, red demo first, `make check` before finishing)
 
@@ -42,5 +44,5 @@ Not failures: 09:49 weather (intent served), 09:57 omelette milk question, 16:41
 3. L8, then L7 after Q3.
 4. L13, L12, L10 (split and prompt).
 5. Replays: L2b, L11, L15; rule each.
-6. L9 / L14 / Q1 per the answers.
+6. L9 (Q2), Q1 toggle, L14 sound test (Q4).
 7. Code review of the range, archive this plan.
