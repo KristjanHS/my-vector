@@ -111,65 +111,13 @@ func Parse(out string) (Snapshot, error) {
 		if len(f) == 0 {
 			continue
 		}
-		var err error
-		switch f[0] {
-		case "boot":
-			if len(f) != 2 || !bootRe.MatchString(f[1]) {
-				return s, fmt.Errorf("probe: bad boot_id line %q", sc.Text())
-			}
-			s.BootID = f[1]
-		case "now":
-			if len(f) != 2 {
-				return s, fmt.Errorf("probe: bad now line %q", sc.Text())
-			}
-			if s.Now, err = strconv.ParseInt(f[1], 10, 64); err != nil || s.Now <= 0 {
-				return s, fmt.Errorf("probe: bad now %q", f[1])
-			}
-		case "uptime":
-			m := []string(nil)
-			if len(f) == 2 {
-				m = upRe.FindStringSubmatch(f[1])
-			}
-			if m == nil {
-				return s, fmt.Errorf("probe: bad uptime line %q", sc.Text())
-			}
-			sec, _ := strconv.ParseInt(m[1], 10, 64)
-			frac, _ := strconv.ParseInt((m[2] + "000000")[:6], 10, 64)
-			s.UptimeUS = sec*1e6 + frac
-		case "tailnet":
-			if len(f) != 2 || (f[1] != "0" && f[1] != "1") {
-				return s, fmt.Errorf("probe: bad tailnet line %q", sc.Text())
-			}
-			s.Tailnet = f[1] == "1"
-		case "unit":
-			if len(f) < 2 || !unitRe.MatchString(f[1]) {
-				return s, fmt.Errorf("probe: bad unit line %q", sc.Text())
-			}
-			u, enter := Unit{}, false
-			for _, kv := range f[2:] {
-				k, v, _ := strings.Cut(kv, "=")
-				switch k {
-				case "ActiveEnterTimestampMonotonic":
-					u.EnterUS, err = strconv.ParseInt(v, 10, 64)
-					enter = true
-				case "NRestarts": // absent on an old systemd: 0
-					u.NRestarts, err = strconv.Atoi(v)
-				}
-				if err != nil {
-					return s, fmt.Errorf("probe: bad %s on %s", k, f[1])
-				}
-			}
-			if !enter {
-				return s, fmt.Errorf("probe: no ActiveEnterTimestampMonotonic for %s", f[1])
-			}
-			s.Units[f[1]] = u
-		case "end":
-			seen["end"] = true
-			continue
-		default:
-			continue
+		known, err := s.line(f, sc.Text())
+		if err != nil {
+			return s, err
 		}
-		seen[f[0]] = true
+		if known {
+			seen[f[0]] = true
+		}
 	}
 	for _, k := range []string{"boot", "now", "uptime", "tailnet", "unit", "end"} {
 		if !seen[k] {
@@ -177,6 +125,77 @@ func Parse(out string) (Snapshot, error) {
 		}
 	}
 	return s, nil
+}
+
+// line reads one answer line (fields f of text) into s; false for a line that is none of Script's.
+func (s *Snapshot) line(f []string, text string) (bool, error) {
+	var err error
+	switch f[0] {
+	case "boot":
+		if len(f) != 2 || !bootRe.MatchString(f[1]) {
+			return true, fmt.Errorf("probe: bad boot_id line %q", text)
+		}
+		s.BootID = f[1]
+	case "now":
+		if len(f) != 2 {
+			return true, fmt.Errorf("probe: bad now line %q", text)
+		}
+		if s.Now, err = strconv.ParseInt(f[1], 10, 64); err != nil || s.Now <= 0 {
+			return true, fmt.Errorf("probe: bad now %q", f[1])
+		}
+	case "uptime":
+		m := []string(nil)
+		if len(f) == 2 {
+			m = upRe.FindStringSubmatch(f[1])
+		}
+		if m == nil {
+			return true, fmt.Errorf("probe: bad uptime line %q", text)
+		}
+		sec, _ := strconv.ParseInt(m[1], 10, 64)
+		frac, _ := strconv.ParseInt((m[2] + "000000")[:6], 10, 64)
+		s.UptimeUS = sec*1e6 + frac
+	case "tailnet":
+		if len(f) != 2 || (f[1] != "0" && f[1] != "1") {
+			return true, fmt.Errorf("probe: bad tailnet line %q", text)
+		}
+		s.Tailnet = f[1] == "1"
+	case "unit":
+		if len(f) < 2 || !unitRe.MatchString(f[1]) {
+			return true, fmt.Errorf("probe: bad unit line %q", text)
+		}
+		u, err := unitOf(f[1], f[2:])
+		if err != nil {
+			return true, err
+		}
+		s.Units[f[1]] = u
+	case "end":
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+// unitOf reads a unit line's key=value fields; NRestarts is absent on an old systemd: 0.
+func unitOf(name string, kvs []string) (Unit, error) {
+	u, enter := Unit{}, false
+	for _, kv := range kvs {
+		var err error
+		k, v, _ := strings.Cut(kv, "=")
+		switch k {
+		case "ActiveEnterTimestampMonotonic":
+			u.EnterUS, err = strconv.ParseInt(v, 10, 64)
+			enter = true
+		case "NRestarts":
+			u.NRestarts, err = strconv.Atoi(v)
+		}
+		if err != nil {
+			return u, fmt.Errorf("probe: bad %s on %s", k, name)
+		}
+	}
+	if !enter {
+		return u, fmt.Errorf("probe: no ActiveEnterTimestampMonotonic for %s", name)
+	}
+	return u, nil
 }
 
 // Diff is the unplanned restarts between prev and cur per local day (of the event, in loc), minus those in a ship
