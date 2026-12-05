@@ -210,7 +210,7 @@ Not asked, so held at report-only: Python `test-smells`, `unused-knobs`, `ineffi
 - Sites: `voice.stream` (49), `memory.runESN` (32), `search.Fill` (29), `prompt.Save` (26), `usagepoll.Parse` (48)
 - Op: `extract`, one function per commit.
 - Guard (R6): `scripts/tests/golint.sh` runs `gocognit@v1.2.0 -over 25` via `go run` over fork production Go (no
-  `package main` probes, no `_test.go`); SKIP when the tool cannot run.
+  probe dirs, no `_test.go`); SKIP when the tool cannot run.
 - Gate: refactor gate. R7: `voice.stream` is split last, in its own commit, on `fakebot` and `voice_test.go`
   only; no robot sound test (sound lock); add the live listen to `docs/backlog.md` §OWED[USER] in that commit.
 - Done when: each function scores 25 or less and the package tests are unchanged and green.
@@ -259,4 +259,4 @@ No slices. Pick up when the file is next touched.
 2. Re-run the Go pass: `go vet`, staticcheck, `gocognit -over 25` on the fork files; the four Stage 4.1
    functions are gone from the list.
 3. `CHECK_FULL=1 make check`.
-4. Dispatch `code-reviewer` over `9a05cd3..HEAD`.
+4. Dispatch `code-reviewer` over `44bd1c3..HEAD`.
