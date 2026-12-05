@@ -1,6 +1,7 @@
+# shellcheck shell=sh
 # POSIX-sh helpers for writing the robot's read-only rootfs; an installer sends `cat lib/etc.sh -` ahead of its heredoc.
 # ETC_ROOT prefixes every path (tests use a temp root); ETC_ARM_SCALE = seconds per arm minute (tests: 1); ROLLBACK_MIN = installers' arm window.
-ETC_ROOT=${ETC_ROOT:-} ETC_RW= ETC_CHANGED= ROLLBACK_MIN=${ROLLBACK_MIN:-5}
+ETC_ROOT=${ETC_ROOT:-} ETC_RW='' ETC_CHANGED='' ROLLBACK_MIN=${ROLLBACK_MIN:-5}
 
 etc_rw() {
   [ -n "$ETC_RW" ] && return 0
@@ -27,6 +28,7 @@ etc_put() {
   sync
   mv -f "$ETC_ROOT$1.new" "$ETC_ROOT$1"
   sync
+  # shellcheck disable=SC2034
   ETC_CHANGED=1
   echo "changed $1"
 }
