@@ -199,7 +199,8 @@ func TestRelevant(t *testing.T) {
 		{"eestis and saa are generic", "eestis mobiiliga saa valida", []Result{{Title: "Delfi", Snippet: "Eestis saavad kõik"}, {Title: "Mobiiliga hääletamine"}}, "Mobiiliga hääletamine"},
 		{"saa is no stem", "saaremaa praam", []Result{{Title: "Saaremaa sild"}}, "Saaremaa sild"},
 		{"generic words alone still count", "eesti uudised", []Result{{Title: "Eesti valitsus"}, {Title: "Läti valitsus"}}, "Eesti valitsus"},
-		{"toimub is a cue, so eestis counts", "toimub täna eestis toimub today Estonia", []Result{{Title: "Estonia government falls"}, {Title: "Latvia storm"}}, "Estonia government falls"},
+		{"toimub is a cue, so eestis counts", "toimub täna eestis " + English("toimub täna eestis"), []Result{{Title: "Estonia government falls"}, {Title: "Latvia storm"}}, "Estonia government falls"},
+		{"yesterday is a cue like eile", "toimus eile eestis " + English("toimus eile eestis"), []Result{{Title: "Estonia government falls"}, {Title: "Latvia storm"}}, "Estonia government falls"},
 		{"a translated noun matches the English hit", "eesti rahvaarv " + English("eesti rahvaarv"), []Result{{Title: "Demographics of Estonia", Snippet: "The population of Estonia is 1.37 million"}, {Title: "Estonia travel guide"}}, "Demographics of Estonia"},
 		{"et and English words together", "semikontaktorstide semiconductor", semi[:1], "Mitsui Chemicals acquires JSR"},
 	}

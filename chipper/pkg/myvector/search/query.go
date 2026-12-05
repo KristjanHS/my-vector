@@ -355,7 +355,7 @@ const (
 // counts as a match (search-news-quality Q13).
 func cueWord(w string) bool {
 	for _, p := range []string{"uudis", "headline", "pealkir", "värsk", "viima", "täna", "eil", "nädal", "uusim",
-		"ülevaa", "kokkuvõt", "toimu", "today", "tonight", "week", "recent", "breaking", "update", "latest"} {
+		"ülevaa", "kokkuvõt", "toimu", "today", "tonight", "yesterday", "week", "recent", "breaking", "update", "latest"} {
 		if strings.HasPrefix(w, p) {
 			return true
 		}
