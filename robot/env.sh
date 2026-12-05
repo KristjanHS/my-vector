@@ -31,6 +31,13 @@ ssh_base=(-o BatchMode=yes -o ConnectTimeout=8 -o PubkeyAcceptedAlgorithms=+ssh-
 # ssh_opts reuse the master mux_open starts (make ship), else connect directly; ssh_base has no ControlPath (hostkey/sshkey pass ControlPath=none).
 # shellcheck disable=SC2034 # read by the sourcing scripts
 ssh_opts=(-i "$key" "${ssh_base[@]}" -o "ControlPath=${XDG_RUNTIME_DIR:-$robot_dir/work}/mv-ssh-%C")
+# ssh_owner_known_hosts: root (a foreground `sudo chipper/start.sh` wire-pod) checks the robot's host key against the repo owner's known_hosts.
+ssh_owner_known_hosts() {
+  local owner_home
+  if ((EUID == 0)) && owner_home=$(getent passwd "$(stat -c %U "$robot_dir")" | cut -d: -f6) && [[ -n $owner_home ]]; then
+    ssh_opts+=(-o "UserKnownHostsFile=$owner_home/.ssh/known_hosts")
+  fi
+}
 mux_open() { # a dead master's socket file would make the new one run unmultiplexed: remove it first
   ssh "${ssh_opts[@]}" -O check "root@$ip" 2>/dev/null && return 0
   rm -f "$(ssh -G "${ssh_opts[@]}" "root@$ip" 2>/dev/null | awk '$1 == "controlpath" { print $2 }')"

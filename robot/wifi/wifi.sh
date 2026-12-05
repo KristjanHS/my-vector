@@ -36,10 +36,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 silent=1 # robot sound lock: makes no robot sound (shut-up-sleep G2), except reboot: it checks the lock itself below
 . "$here/../env.sh"
 die() { echo "wifi: $*" >&2; exit 1; }
-# Root (a foreground `sudo chipper/start.sh` wire-pod) checks the robot's host key against the repo owner's known_hosts.
-if ((EUID == 0)) && owner_home=$(getent passwd "$(stat -c %U "$robot_dir")" | cut -d: -f6) && [[ -n $owner_home ]]; then
-  ssh_opts+=(-o "UserKnownHostsFile=$owner_home/.ssh/known_hosts")
-fi
+ssh_owner_known_hosts
 
 # Remote prelude: $id = wlan0's service for $hex, $d its connman dir (connman runs from /data/lib/connman, compiled
 # in), $s the stage dir; connected = the online/ready service ("*AO …" / "*AR …").
