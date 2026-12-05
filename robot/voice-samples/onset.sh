@@ -9,18 +9,12 @@ self=$(cd "$(dirname "$0")" && pwd)
 RUNS=${RUNS:-3}
 WORD=${WORD:-bla-bla-bla-bla-bla-bla-bla-bla-bla-bla} # console args split on spaces: one word only
 OUT=${OUT:-$main/robot/work/voice-samples/onset}; mkdir -p "$OUT"; rm -f "$OUT"/*.wav
-F=/data/data/myvector-voice.json
 arms=("$@"); ((${#arms[@]})) || arms=(stock cori af_bella mari refused blackhole)
 # Unpinned Kokoro cold-loads per request and misses the 1.5 s cut: ask the server's own kokoro_selected (tts/server.py).
 if [[ " ${arms[*]} " == *" af_bella "* ]] && ! "$main/robot/work/tts/venv/bin/python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import server; sys.exit(not server.kokoro_selected(sys.argv[2])[0])' "$main/tts" "${TTS_VOICE_CONFIG:-$main/secrets/server/myvectorConfig.json}"; then
   echo "FAIL: af_bella arm needs Kokoro pinned — web UI: language English, af_bella as a voice" >&2; exit 2
 fi
-# shellcheck disable=SC2029 # expanding on the client is the point
-r() { ssh "${so[@]}" "root@$ip" "$@"; }
-orig=$(r "cat $F") || { echo "FAIL: no $F on the robot (ship / voice-push first)" >&2; exit 2; }
-url=$(sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' <<<"$orig"); slow=$(sed -n 's/.*"slow": *\([0-9.]*\).*/\1/p' <<<"$orig")
-# shellcheck disable=SC2016 # expands at exit, like a trap string
-on_exit 'r "printf %s '"'"'$orig'"'"' > $F"'
+voice_file_hold
 for arm in "${arms[@]}"; do
   l=''
   case $arm in

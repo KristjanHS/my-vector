@@ -32,3 +32,14 @@ cap_on() { ssh "${so[@]}" "root@$ip" "rm -f $D/*.wav"; capturing=1; curl -s -o /
 cap_off() { cap_stop; sleep 1.1; rm -f "$1"; scp -q "${so[@]}" "root@$ip:$D/*.wav" "$1" || echo "WARN: no capture copied to $1" >&2; }
 hold() { curl -s "${wp_auth[@]}" "$A/assume_behavior_control?serial=$serial&priority=high" >/dev/null; sleep 3; }
 release() { reset_rtpcs; curl -s "${wp_auth[@]}" "$A/release_behavior_control?serial=$serial" >/dev/null; }
+# Voice-file probes (onset.sh, pcvoice.sh): r runs a robot command; voice_file_hold reads $F into orig, url, slow and restores it at exit.
+F=/data/data/myvector-voice.json
+# shellcheck disable=SC2029 # expanding on the client is the point
+r() { ssh "${so[@]}" "root@$ip" "$@"; }
+voice_file_hold() {
+  orig=$(r "cat $F") || { echo "FAIL: no $F on the robot (ship / voice-push first)" >&2; exit 2; }
+  # shellcheck disable=SC2034 # url, slow: read by the sourcing scripts
+  url=$(sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' <<<"$orig") slow=$(sed -n 's/.*"slow": *\([0-9.]*\).*/\1/p' <<<"$orig")
+  # shellcheck disable=SC2016 # expands at exit, like a trap string
+  on_exit 'r "printf %s '"'"'$orig'"'"' > $F"'
+}

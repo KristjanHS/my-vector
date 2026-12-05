@@ -13,13 +13,7 @@ self=$(cd "$(dirname "$0")" && pwd)
 RUNS=${RUNS:-2} BAR=${BAR:-3}
 WORDS=${WORDS:-The-time-is-ten-past-two-and-it-is-sunny-outside} # console args split on spaces: one word only
 OUT=${OUT:-$main/robot/work/volume-probe/pcvoice}; mkdir -p "$OUT"; rm -f "$OUT"/t[12]-*
-F=/data/data/myvector-voice.json
-# shellcheck disable=SC2029 # expanding on the client is the point
-r() { ssh "${so[@]}" "root@$ip" "$@"; }
-orig=$(r "cat $F") || { echo "FAIL: no $F on the robot (ship / voice-push first)" >&2; exit 2; }
-url=$(sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' <<<"$orig"); slow=$(sed -n 's/.*"slow": *\([0-9.]*\).*/\1/p' <<<"$orig")
-# shellcheck disable=SC2016 # expands at exit, like a trap string
-on_exit 'r "printf %s '"'"'$orig'"'"' > $F"'
+voice_file_hold
 drop() { mv "$1" "$1.bad"; echo "WARN: $2 — run dropped" >&2; } # a fallback or failed run never reaches the averages
 voices=(stock "$@"); ((${#voices[@]} > 1)) || voices=(stock af_bella cori)
 for v in "${voices[@]}"; do
