@@ -120,14 +120,8 @@ Not asked, so held at report-only: Python `test-smells`, `unused-knobs`, `ineffi
 
 ### Stage 2.1 — `shellcheck -x` at warning severity
 
-- Sites, 16 warning-or-error rows over 97 scripts:
-  - SC1007 ×7: `scripts/llm.sh` (2), `scripts/live-check.sh`, `robot/lib/etc.sh` (2),
-    `robot/firmware/settings.sh`. Judge each: write `var=''` where an empty assignment is meant.
-  - SC1090 ×3: `scripts/tests/check-runner.sh`, `scripts/llm.sh`. Add `# shellcheck source=` directives.
-  - SC2148 ×2: `scripts/lib/check-runner.sh`, `robot/lib/etc.sh`. Add `# shellcheck shell=bash` (or `sh` for
-    `etc.sh`, which runs under `sh -e` on the robot).
-  - one each: SC2120 `robot/netguard/tests/fakes.sh`, SC2034 `robot/lib/etc.sh`,
-    SC2154 `robot/firmware/smoke.sh`, SC2155 `robot/firmware/ship.sh`.
+- Sites, 9 warning-or-error rows at shellcheck 0.11.0 (2026-12-05): SC1007 ×2, SC2148, SC2034 in `robot/lib/etc.sh`; SC1090 ×2 in
+  `scripts/tests/check-runner.sh`; SC2148 `scripts/lib/check-runner.sh`; SC2120 `robot/netguard/tests/fakes.sh`; SC2155 `robot/firmware/ship.sh`.
 - Op: autofix by hand, one code per commit.
 - Guard: `.shellcheckrc` (`external-sources=true`, `source-path=SCRIPTDIR`) plus `scripts/tests/shellcheck.sh`
   running `shellcheck -x -S warning` over the same globs as the `bash -n` loop in `scripts/check.sh`;
@@ -138,7 +132,7 @@ Not asked, so held at report-only: Python `test-smells`, `unused-knobs`, `ineffi
 
 ### Stage 2.2 — `go vet` and staticcheck on fork Go
 
-- Sites: `chipper/pkg/myvector/memory/profile.go` (ST1016: one method uses receiver `s`, 16 others use `st`).
+- Sites: `chipper/pkg/myvector/memory/store.go` (ST1016: `init` used receiver `s`, 16 others use `st`).
 - Op: rename the receiver.
 - Guard: `scripts/tests/golint.sh` (`opt golint`): `go vet` on `./pkg/myvector/...` and the packages holding
   `fork_*.go`, then the installed `staticcheck` 2024.1.1 with checks `all,-ST1000,-ST1003,-ST1005,-ST1020,-ST1021,-ST1022`;

@@ -8,6 +8,8 @@ pkgs+=(./pkg/myvector/...)
 go vet -tags nolibopusfile "${pkgs[@]}"
 sc=$(command -v staticcheck || echo "$(go env GOPATH)/bin/staticcheck")
 [[ -x $sc ]] || { echo "SKIP: golint: go vet OK, no staticcheck"; exit 0; }
-out=$("$sc" -tags nolibopusfile -checks all,-ST1000,-ST1003,-ST1005,-ST1020,-ST1021,-ST1022 "${pkgs[@]}" 2>&1) || true
-grep -E '^-: |could not|pkg/myvector/|/fork_[^/]*\.go' <<<"$out" >&2 && exit 1
+rc=0; out=$("$sc" -tags nolibopusfile -checks all,-ST1000,-ST1003,-ST1005,-ST1020,-ST1021,-ST1022 "${pkgs[@]}" 2>&1) || rc=$?
+# fails on a fork row, on any line that is no file:line:col row (a crash, a usage error), and on an exit other than 0/1
+bad=$({ grep -E '^[^ ]*(pkg/myvector/|/fork_[^/ ]*\.go:)' <<<"$out" || true; grep -vE '^[^ ]+\.go:[0-9]+:[0-9]+: |^$' <<<"$out" || true; })
+if [[ -n $bad || $rc -gt 1 ]]; then echo "staticcheck exit $rc" >&2; echo "$bad" >&2; exit 1; fi
 echo "golint OK: ${#pkgs[@]} package patterns"

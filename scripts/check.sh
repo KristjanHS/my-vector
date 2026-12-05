@@ -21,7 +21,7 @@ wt_tree() {
 # stamp_key <tree>: the tree plus what the checks read from outside it (toolchain, venvs, userns, the victor clone).
 stamp_key() {
   local lay
-  { echo "$1"; go version || echo "no go"; { g++ --version || echo "no g++"; } | head -1; { shellcheck --version || echo "no shellcheck"; } | head -2; staticcheck -version || "$(go env GOPATH)/bin/staticcheck" -version || echo "no staticcheck"; unshare -rn true && echo userns
+  { echo "$1"; go version || echo "no go"; { g++ --version || echo "no g++"; } | head -1; { shellcheck --version || echo "no shellcheck"; } | head -2; "$(command -v staticcheck || echo "$(go env GOPATH)/bin/staticcheck")" -version 2>/dev/null || echo "no staticcheck"; unshare -rn true && echo userns
     for py in "$tts_py" "$stt_py"; do [[ -x $py ]] && "$py" --version && stat -c %Y "${py%/bin/python}"/lib/python*/site-packages || echo "no $py"; done
     echo "${VICTOR_SRC:-}"; git -C "${VICTOR_SRC:-$main/robot/work/wire-os-victor}" rev-parse HEAD || echo "no clone"
     mapfile -t lay < <(settings_layers --no-defaults); cat "${lay[@]}" || true # live nft -c input; an absent layer is fine
