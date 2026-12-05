@@ -34,7 +34,7 @@ if [[ -z ${SHIP_LOG:-} ]]; then
   mkdir -p "$logs"
   find "$logs" -maxdepth 1 -name 'ship-*.log' -print0 | sort -rz | tail -zn +"$keep" | xargs -0r rm -f --
   export SHIP_FULL=$full  # the re-run ships the sha named in the log, even if HEAD moves in between
-  export SHIP_LOG=$logs/ship-$(date +%Y%m%d-%H%M%S)-$sha.log
+  SHIP_LOG=$logs/ship-$(date +%Y%m%d-%H%M%S)-$sha.log; export SHIP_LOG
   ln -sfn "$(basename "$SHIP_LOG")" "$logs/latest.log"
   exec script -qefc "$(printf '%q ' "$0" "$@")" "$SHIP_LOG"
 fi
