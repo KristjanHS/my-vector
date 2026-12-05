@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Parallel job runner (sourced by check.sh): `job NAME CMD [ARG...]` queues, `run_jobs LOGDIR` runs all at once.
 # Each job is its own process group; the first failure kills the rest, prints its log and returns 1.
 _cr_names=() _cr_cmds=()
