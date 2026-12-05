@@ -21,7 +21,7 @@ wt_tree() {
 # stamp_key <tree>: the tree plus what the checks read from outside it (toolchain, venvs, userns, the victor clone).
 stamp_key() {
   local lay
-  { echo "$1"; go version || echo "no go"; { g++ --version || echo "no g++"; } | head -1; unshare -rn true && echo userns
+  { echo "$1"; go version || echo "no go"; { g++ --version || echo "no g++"; } | head -1; { shellcheck --version || echo "no shellcheck"; } | head -2; unshare -rn true && echo userns
     for py in "$tts_py" "$stt_py"; do [[ -x $py ]] && "$py" --version && stat -c %Y "${py%/bin/python}"/lib/python*/site-packages || echo "no $py"; done
     echo "${VICTOR_SRC:-}"; git -C "${VICTOR_SRC:-$main/robot/work/wire-os-victor}" rev-parse HEAD || echo "no clone"
     mapfile -t lay < <(settings_layers --no-defaults); cat "${lay[@]}" || true # live nft -c input; an absent layer is fine
@@ -43,7 +43,8 @@ if [[ -z ${CHECK_FULL:-} && -f $stamps/$key ]] && [[ -n ${head[*]} || $tree == "
   echo "check skipped: tree ${tree:0:12} passed already ($(<"$stamps/$key")); drift + secrets ran"; exit 0
 fi
 shopt -s nullglob # a pre-R6 commit has no robot/*.sh
-for f in "$dir"/robot/*.sh "$dir"/robot/*/*.sh "$dir"/robot/*/tests/*.sh "$dir"/scripts/*.sh "$dir"/scripts/lib/*.sh "$dir"/scripts/tests/*.sh "$dir"/tts/*.sh "$dir"/et-stt/*.sh; do bash -n "$f" || { echo "syntax: ${f#"$dir"/}" >&2; exit 1; }; done
+shfiles=("$dir"/robot/*.sh "$dir"/robot/*/*.sh "$dir"/robot/*/tests/*.sh "$dir"/scripts/*.sh "$dir"/scripts/lib/*.sh "$dir"/scripts/tests/*.sh "$dir"/tts/*.sh "$dir"/et-stt/*.sh)
+for f in "${shfiles[@]}"; do bash -n "$f" || { echo "syntax: ${f#"$dir"/}" >&2; exit 1; }; done
 echo "shell syntax OK"
 . "$repo/scripts/lib/check-runner.sh"
 # Jobs run in parallel under load: never pipe into an early-exiting reader (grep -q, head) under pipefail — use <<<"$(…)".
@@ -81,6 +82,7 @@ opt webauth-wired "$dir"/scripts/tests/webauth-wired.sh
 opt wirepod-auth "$dir"/scripts/tests/wirepod-auth.sh
 opt gofmt "$dir"/scripts/tests/gofmt.sh "$repo" "${head[@]}" ${head[0]:+"$dir"}
 opt gofmt-host "$dir"/scripts/tests/gofmt-host.sh
+opt shellcheck "$dir"/scripts/tests/shellcheck.sh "${shfiles[@]}"
 job go-sdkapp sh -c 'cd "$1/chipper" && go vet ./pkg/wirepod/sdkapp/ && go test -run Fork ./pkg/wirepod/sdkapp/' sh "$dir"
 if [[ -d $dir/chipper/pkg/myvector ]]; then job go-myvector gotest ./pkg/myvector/...; fi
 if [[ -f $dir/chipper/pkg/vars/fork_intents_test.go ]]; then job go-vars gotest -run Fork ./pkg/vars/; fi
