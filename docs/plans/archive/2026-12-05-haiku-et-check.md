@@ -1,6 +1,6 @@
 # Claude Haiku as the Estonian brain: replay check
 
-**Status**: ⏳ READY — nothing run yet. One session, replay only (no robot, no sound).
+**Status**: ✅ RUN 2026-12-05 — not a clean pass; the rulings owed are in `backlog.md` (docs/) §OWED[USER].
 
 ## Question
 
