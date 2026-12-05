@@ -42,8 +42,6 @@
 
 ## Assistant-owed
 
-- ⚠ connmand's start switches `tailscale0` off (reproduced 2026-12-05; `connmand -n -I tailscale0` keeps it up) · `robot/tailscale/apply.sh`: a connman drop-in with `-I tailscale0` · on the robot over the LAN: `systemctl restart connman; sleep 5; ip -o -4 addr show tailscale0 | grep -q inet`
-
 - OllamaEt reads junk page text aloud: "Kuulutus ei ole aktiivne!" from a kv.ee listing, "Suletud seifi ees on nimesilt." (2 of 10 news replies, `chainprobe -chain news.json -search -arms E`, 12-05) · `pkg/myvector/search` (which hit and why it passed `Relevant`: not investigated) · a `TestRelevant` or `clip` case from the logged hit
 - ⚠ Voice fallback sends "" to TTS (`myvector voice fallback: tts 400 … non-empty string required`, search-news-quality C7) · `pkg/myvector/voice` · a unit test of the emptied sentence → no TTS call (`systematic-debugging` first).
 - Sentence split inside a source host and an et ordinal date (12-04 21:19 reply spoke "city24." / "ee/…" and "2." / "detsembril") · `ttr/fork_split.go` · a `forkSplitSentence` case per shape; a '.' at the buffer end would have to wait one delta.
