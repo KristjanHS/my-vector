@@ -81,22 +81,9 @@ func runESN(ctx context.Context, t llm.Target, esn string, zone *time.Location) 
 	if err != nil {
 		return err
 	}
-	changed := false
-	for _, c := range Categories {
-		if err := pre.DropRemoved(esn); err != nil {
-			return err
-		}
-		b := pre.Batch(esn, c)
-		if len(b.Cands) == 0 {
-			continue
-		}
-		ops, err := Merge(ctx, t, b)
-		if err != nil {
-			return err
-		}
-		if err := Update(func(st *Store) error { changed = st.ApplyMerge(b, ops) || changed; return nil }); err != nil {
-			return err
-		}
+	changed, err := mergeAll(ctx, t, esn, pre)
+	if err != nil {
+		return err
 	}
 	guard := "-"
 	if err := pre.DropRemoved(esn); err != nil {
@@ -122,17 +109,44 @@ func runESN(ctx context.Context, t llm.Target, esn string, zone *time.Location) 
 			return err
 		}
 	}
+	return prune(esn, pre, days, now.In(zone), len(pending), guard, start)
+}
+
+// mergeAll merges each category's candidates of pre into the store; true when an active fact changed.
+func mergeAll(ctx context.Context, t llm.Target, esn string, pre *Store) (bool, error) {
+	changed := false
+	for _, c := range Categories {
+		if err := pre.DropRemoved(esn); err != nil {
+			return changed, err
+		}
+		b := pre.Batch(esn, c)
+		if len(b.Cands) == 0 {
+			continue
+		}
+		ops, err := Merge(ctx, t, b)
+		if err != nil {
+			return changed, err
+		}
+		if err := Update(func(st *Store) error { changed = st.ApplyMerge(b, ops) || changed; return nil }); err != nil {
+			return changed, err
+		}
+	}
+	return changed, nil
+}
+
+// prune ends a pass: it prunes esn's store and logs the pass line.
+func prune(esn string, pre *Store, days []string, at time.Time, sessions int, guard string, start time.Time) error {
 	var post *Store
-	err = Update(func(st *Store) error {
+	err := Update(func(st *Store) error {
 		post = st
-		_, err := st.Prune(esn, days, now.In(zone))
+		_, err := st.Prune(esn, days, at)
 		return err
 	})
 	if err != nil {
 		return err
 	}
 	conf, sup := counts(pre, post, esn)
-	logf(fmt.Sprintf("myvector: memory pass %s sessions=%d +%d ~%d guard=%s %dms", esn, len(pending), conf, sup, guard, time.Since(start).Milliseconds()))
+	logf(fmt.Sprintf("myvector: memory pass %s sessions=%d +%d ~%d guard=%s %dms", esn, sessions, conf, sup, guard, time.Since(start).Milliseconds()))
 	return nil
 }
 
