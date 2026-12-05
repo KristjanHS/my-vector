@@ -1,6 +1,6 @@
 # et brain replay: root causes and fixes
 
-**Status**: ⏳ Stage 3 next. R0 shipped (`search.NotFound`); R1, R2 committed. Replies and logs: `robot/work/haiku-et/` (`*.jsonl` Haiku,
+**Status**: ⏳ Stage 4 next. R0 shipped (`search.NotFound`); R1, R2, R4, R5, R6 committed. Replies and logs: `robot/work/haiku-et/` (`*.jsonl` Haiku,
 `*-estllm.jsonl` + `.log` local model with search lines and prompts).
 
 Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/myvector/chainprobe -chain ../robot/work/haiku-et/<set>.json [-chained] -search -arms 0,E -brain claude:claude-haiku-5-5`
@@ -13,7 +13,7 @@ Replay: `cd chipper && DEBUG_LOGGING=true DEBUG_PRINT_PROMPT=true go run ./pkg/m
 | R4 | local model opens with the source form: "(cnbc. com, 30.11) …", "Majandus. postimees. ee, 1.12.26 …" (4 of 18 prefilled replies) | replayed: it copies the "(allikas, kuupäev)" form from the opener and the block lines | block lines "allikas, kuupäev: tekst" and an opener without parentheses on `ollama-et` · `search.render`, `prompt.SearchWrap` | news + misheard sets, arm E: 0 replies open with "(" or a host |
 | R5 | local model on table-shaped hits: PM ask → "ei õnnestunud leida" / "Kaja Kallas"; euro ask → "1,085 … 85 senti" | hypothesis: `clip` keeps the page head (table markup), the answer sits past the cut; Haiku's longer snippets hold it | ruled: cut the snippet around the first query-word match, both brains · `search.clip`, `render`, `Block` | `TestClipAt`; `r5.json` arm E turn 2 gives the block's rate |
 | R11 | local model, "kes on Eesti peaminister?": "Lauri Läänemets" after R5 | replayed: its 3 hits hold no PM name (an err.ee headline quotes Läänemets); Haiku reads "Kristen Michal" from hit 4 | [USER DECISION] more or re-ranked hits for the local model, or leave · `search.SnippetsOllama`, `Block` | `r5.json` arm E turn 1 names Michal |
-| R6 | local model, "mis kell on Tokyos?": "umbes 2 tundi ees", "kuuskümmend kuus tundi" (Haiku 3 of 3 right) | verified: no lookup, the model computes from the prompt's Tallinn time | ruled: canned reply from Go time zones for a fixed ~25-city table (unlisted place → the model), worded "Tokyos on kell 17:58, seitse tundi meist ees." · `fork_canned.go` | a `forkCannedSet` test: Tokyo = Tallinn + 7 h in December |
+| R6 | local model, "mis kell on Tokyos?": "umbes 2 tundi ees", "kuuskümmend kuus tundi" (Haiku 3 of 3 right) | verified: no lookup, the model computes from the prompt's Tallinn time | ruled: canned reply from Go time zones for a fixed ~25-city table (unlisted place → the model), worded "Tokyos on kell 17:58, seitse tundi meist ees." · `forkClockReply`, `forkCannedSet` | `TestForkCannedClock` |
 | R7 | local model news replies run 4–6 sentences; 2 of 40 hit the cap mid-sentence | not investigated | — · `prompt.ReplyCap`, `prompt.SearchWrap` | — |
 | R8 | "otsin kuiduseid …" (said: "otsi uudiseid") runs no search | STT mis-hearing; `otsin` is no command by design | `backlog.md` (docs/) mic-capture and STT-hotwords lines | — |
 | R9 | Haiku: 5 of 40 replies with an Estonian slip (in the raw model output); mis-heard "semikondaktor" kept as a word in 5 of 6 | model behaviour; a Claude prompt line is the only lever | [USER DECISION] `backlog.md` (docs/) §OWED[USER] "Haiku as the et brain" | — |

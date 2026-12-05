@@ -147,3 +147,41 @@ func TestForkCannedKgsimHooks(t *testing.T) {
 		}
 	}
 }
+
+// A world-clock ask for a listed city gets its Go-zone time and lead over home; any other ask stays with the model (R6).
+func TestForkCannedClock(t *testing.T) {
+	tallinn, err := time.LoadLocation("Europe/Tallinn")
+	if err != nil {
+		t.Skip(err)
+	}
+	oldW, oldN, oldZ := forkWeatherTemplate, forkClockNow, forkCannedZone
+	t.Cleanup(func() { forkWeatherTemplate, forkClockNow, forkCannedZone = oldW, oldN, oldZ; forkCanned.Delete("e1") })
+	forkWeatherTemplate = func(string, string, func(string) string, *time.Location) (string, bool) { return "", false }
+	forkClockNow = func() time.Time { return time.Date(2026, 12, 5, 10, 58, 0, 0, tallinn) }
+	forkCannedZone = func(string) *time.Location { return tallinn }
+	for ask, want := range map[string]string{
+		"mis kell on Tokyos?":               "Tokyos on kell 17:58, seitse tundi meist ees.",
+		"mis kell on londonis":              "Londonis on kell 8:58, kaks tundi meist taga.",
+		"palju kell praegu new yorgis on":   "New Yorgis on kell 3:58, seitse tundi meist taga.",
+		"mis kell on pariisis?":             "Pariisis on kell 9:58, üks tund meist taga.",
+		"mis kell on helsingis?":            "Helsingis on kell 10:58, sama mis meil.",
+		"mis kell on delhis?":               "Delhis on kell 14:28, kolm ja pool tundi meist ees.",
+		"mis kell on Bakuus?":               "",
+		"mis kell on?":                      "",
+		"mis kell algab kontsert Londonis?": "",
+		"kas Tokyos on soe?":                "",
+	} {
+		forkCannedSet("e1", ask, lang.Estonian, prompt.OllamaEt)
+		got := ""
+		if v, ok := forkCanned.Load("e1"); ok {
+			got = v.(forkCannedReply).text
+		}
+		if got != want {
+			t.Errorf("%q: canned %q, want %q", ask, got, want)
+		}
+	}
+	forkCannedSet("e1", "mis kell on Tokyos?", lang.Estonian, prompt.Ollama)
+	if _, ok := forkCanned.Load("e1"); ok {
+		t.Error("en Ollama brain: want no canned clock reply")
+	}
+}

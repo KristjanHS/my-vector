@@ -13,7 +13,7 @@ import (
 	openai "github.com/sashabaranov/go-openai"
 )
 
-// forkCanned is esn's forkCannedReply that replaces its next LLM stream for the same ask (N11 templated et weather);
+// forkCanned is esn's forkCannedReply that replaces its next LLM stream for the same ask (N11 templated et weather, world clock);
 // every request build sets or clears it.
 var forkCanned sync.Map
 
@@ -21,10 +21,19 @@ type forkCannedReply struct{ ask, text string }
 
 var forkWeatherTemplate = search.WeatherReply
 
-// forkCannedSet gives an OllamaEt Weather ask its search.WeatherReply; any other ask clears esn's.
+// forkCannedZone is esn's home zone for a canned reply; a var so tests pin it.
+var forkCannedZone = forkBotZone
+
+// forkCannedSet gives an OllamaEt Weather ask its search.WeatherReply and a world-clock ask its forkClockReply; any
+// other ask clears esn's.
 func forkCannedSet(esn, last, l, brain string) {
 	if brain == prompt.OllamaEt {
-		if r, ok := forkWeatherTemplate(last, l, forkWeatherInessive, forkBotZone(esn)); ok {
+		zone := forkCannedZone(esn)
+		r, ok := forkWeatherTemplate(last, l, forkWeatherInessive, zone)
+		if !ok {
+			r, ok = forkClockReply(last, zone)
+		}
+		if ok {
 			forkCanned.Store(esn, forkCannedReply{last, r})
 			return
 		}
@@ -59,7 +68,7 @@ type forkRecv interface {
 // (continuing esn's unspoken prefilled opener when one was built for req's ask, fork_prefill.go).
 func forkLLMStream(c *openai.Client, ctx context.Context, req openai.ChatCompletionRequest, esn string) (forkRecv, error) {
 	if r, ok := forkCannedStreamFor(req, esn); ok {
-		logger.Println("myvector: weather template reply, no LLM")
+		logger.Println("myvector: canned reply, no LLM")
 		return r, nil
 	}
 	req, opener, pre := forkPrefillFor(req, esn)
