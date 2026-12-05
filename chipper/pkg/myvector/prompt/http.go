@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"mime"
 	"net/http"
 	"slices"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/lang"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/webkit"
 )
 
 // Routes on the default mux the web UI serves (sdkapp/fork_voice.go).
@@ -92,7 +92,7 @@ func APIHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 	case http.MethodPost:
 		var q apiRequest
-		if !decode(w, r, &q, q.valid) {
+		if !webkit.Decode(w, r, &q, maxBody, q.valid) {
 			return
 		}
 		var err error
@@ -158,7 +158,7 @@ func PreviewHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var q previewRequest
-	if !decode(w, r, &q, q.valid) {
+	if !webkit.Decode(w, r, &q, maxBody, q.valid) {
 		return
 	}
 	full, appended := Complete(q.Template)
@@ -181,28 +181,4 @@ func PreviewHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // PageHandler serves the editor page at PageURL.
-func PageHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write(page)
-}
-
-// decode reads an application/json POST body into v and runs valid on it; on failure it has written the error.
-// The JSON-only body makes a cross-site form post fail its CORS preflight.
-func decode(w http.ResponseWriter, r *http.Request, v any, valid func() error) bool {
-	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
-		http.Error(w, "Content-Type must be application/json", http.StatusUnsupportedMediaType)
-		return false
-	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
-	dec.DisallowUnknownFields()
-	err := dec.Decode(v)
-	if err == nil {
-		err = valid()
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return false
-	}
-	return true
-}
+var PageHandler = webkit.Page(page)

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"mime"
 	"net/http"
 	"os"
 	"os/exec"
@@ -25,6 +24,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/memory"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/quiet"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/search"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/webkit"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
@@ -346,7 +346,7 @@ func SettingsHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 	case http.MethodPost:
 		var q settingsRequest
-		if !decode(w, r, &q, q.valid) {
+		if !webkit.Decode(w, r, &q, 8192, q.valid) {
 			return
 		}
 		var err error
@@ -372,26 +372,6 @@ func SettingsHandler(w http.ResponseWriter, r *http.Request) {
 		Vision: llm.EffectiveVision(c), VisionDefaults: llm.EffectiveVision(llm.Config{}), OllamaURL: url, ClaudeKey: llm.Mask(c.ClaudeKey), KGEnabled: vars.APIConfig.Knowledge.Enable,
 		LLMSaved: c.Profiles != nil, Knowledge: strings.TrimSpace(kg.Provider + " " + kg.Model),
 		PushError: pushErr, IntentError: intentErr, Search: currentSearch(), MemoryModel: memory.Model()})
-}
-
-// decode reads an application/json POST body into v and runs valid on it; on failure it has written the error.
-// The JSON-only body makes a cross-site form post fail its CORS preflight.
-func decode(w http.ResponseWriter, r *http.Request, v any, valid func() error) bool {
-	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
-		http.Error(w, "Content-Type must be application/json", http.StatusUnsupportedMediaType)
-		return false
-	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
-	dec.DisallowUnknownFields()
-	err := dec.Decode(v)
-	if err == nil {
-		err = valid()
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return false
-	}
-	return true
 }
 
 type demoRequest struct {
@@ -425,7 +405,7 @@ func DemoHandler(robotFor func(*http.Request) (context.Context, *vector.Vector, 
 			return
 		}
 		d := demoRequest{Settings: Settings{T2: DefaultVoice, T1ET: DefaultETVoice, T2ET: DefaultETVoice}} // the demo speaks T1; t2, t1_et, t2_et may be omitted
-		if !decode(w, r, &d, d.valid) {
+		if !webkit.Decode(w, r, &d, 8192, d.valid) {
 			return
 		}
 		ctx, v, err := robotFor(r)
@@ -452,8 +432,4 @@ func DemoHandler(robotFor func(*http.Request) (context.Context, *vector.Vector, 
 }
 
 // PageHandler serves the settings page at SettingsPage.
-func PageHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write(page)
-}
+var PageHandler = webkit.Page(page)

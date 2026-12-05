@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"mime"
 	"net/http"
 	"os/exec"
 	"path/filepath"
@@ -26,6 +25,7 @@ import (
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/myvector/conf"
+	"github.com/kercre123/wire-pod/chipper/pkg/myvector/webkit"
 )
 
 const (
@@ -159,7 +159,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 			args = []string{"status"}
 		}
 	case http.MethodPost:
-		if !decode(w, r, &q) {
+		if !webkit.Decode(w, r, &q, 4096, q.valid) {
 			return
 		}
 		if q.Action == "add" {
@@ -203,26 +203,6 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(rep)
-}
-
-// decode reads an application/json POST body into q and validates it; on failure it has written the error.
-// The JSON-only body makes a cross-site form post fail its CORS preflight.
-func decode(w http.ResponseWriter, r *http.Request, q *request) bool {
-	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
-		http.Error(w, "Content-Type must be application/json", http.StatusUnsupportedMediaType)
-		return false
-	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-	dec.DisallowUnknownFields()
-	err := dec.Decode(q)
-	if err == nil {
-		err = q.valid()
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return false
-	}
-	return true
 }
 
 // Roam runs wifi.sh roam every RoamEvery, skipping a tick while the page changes something; it logs roams and a
@@ -287,8 +267,4 @@ func run(ctx context.Context, stdin string, args ...string) (string, string, int
 }
 
 // PageHandler serves the page at Page.
-func PageHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write(page)
-}
+var PageHandler = webkit.Page(page)
