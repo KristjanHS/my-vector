@@ -13,3 +13,12 @@ clone_ready() {
   "$fw/../epod/interlock.sh" "$fw/series" || { echo "SETUP: pod-trust interlock (above)" >&2; exit 2; }
   write_clone_ip "$src"
 }
+# restart_flags "$@": deploy (-d), ss (-s: the remote prefix that writes patch 0017's flag = an expiry epoch on the robot's clock, past a slow (deploy +) engine start), nflags = args to shift.
+restart_flags() {
+  deploy=0 ss='' nflags=0 flag=/data/myvector/silent-start
+  while [[ ${1:-} == -[ds] ]]; do
+    case $1 in -d) deploy=1 ;; -s) ss=1 ;; esac
+    shift; nflags=$((nflags + 1))
+  done
+  [[ -z $ss ]] || ss="mkdir -p ${flag%/*} && echo \$((\$(date +%s) + $((deploy ? 600 : 300)))) >$flag && "
+}

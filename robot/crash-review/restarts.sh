@@ -12,14 +12,7 @@ silent=1 # robot sound lock: makes no robot sound (shut-up-sleep G2)
 . "$here/../env.sh"
 # shellcheck source=robot/crash-review/lib.sh
 . "$here/lib.sh"
-deploy=0 ss=
-while [[ ${1:-} == -[ds] ]]; do
-  case $1 in -d) deploy=1 ;; -s) ss=1 ;; esac
-  shift
-done
-# -s: the remote prefix that writes patch 0017's flag = an expiry epoch on the robot's clock, past a slow (deploy +) engine start.
-flag=/data/myvector/silent-start
-[[ -z $ss ]] || ss="mkdir -p ${flag%/*} && echo \$((\$(date +%s) + $((deploy ? 600 : 300)))) >$flag && "
+restart_flags "$@"; shift "$nflags"
 max=${1:-5}
 src=$here/../work/wire-os-victor
 [[ $max =~ ^[1-9][0-9]*$ ]] || { echo "SETUP: rounds must be a positive integer" >&2; exit 2; }

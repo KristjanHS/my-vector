@@ -15,14 +15,7 @@ silent=1 # robot sound lock: makes no robot sound (shut-up-sleep G2)
 . "$here/../env.sh"
 # shellcheck source=robot/crash-review/lib.sh
 . "$here/../crash-review/lib.sh"
-deploy=0 ss=
-while [[ ${1:-} == -[ds] ]]; do
-  case $1 in -d) deploy=1 ;; -s) ss=1 ;; esac
-  shift
-done
-# -s: the remote prefix that writes patch 0017's flag = an expiry epoch on the robot's clock, past a slow (deploy +) engine start.
-flag=/data/myvector/silent-start
-[[ -z $ss ]] || ss="mkdir -p ${flag%/*} && echo \$((\$(date +%s) + $((deploy ? 600 : 300)))) >$flag && "
+restart_flags "$@"; shift "$nflags"
 max=${1:-10}
 window=30 # s attached per round; both crashes came ~13 s after vic-anim started
 src=$here/../work/wire-os-victor
