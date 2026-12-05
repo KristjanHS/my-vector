@@ -262,6 +262,20 @@ func Save(brain string, tmpl, about, aboutEt *string) error {
 	if a, ok := kv["about_et"].(string); ok {
 		next.AboutEt = a
 	}
+	if err := s.fits(next, brain, tmpl); err != nil {
+		return err
+	}
+	if tmpl != nil {
+		kv["templates"], kv["versions"] = s.with(brain, *tmpl)
+	}
+	if len(kv) == 0 {
+		return nil
+	}
+	return conf.Update(Path(), kv)
+}
+
+// fits validates every brain whose template (tmpl, sent for brain) or {user} block (next's) differs from s.
+func (s Store) fits(next Store, brain string, tmpl *string) error {
 	for _, b := range Brains {
 		sent := b == brain && tmpl != nil
 		user := next.user(b, false)
@@ -282,13 +296,7 @@ func Save(brain string, tmpl, about, aboutEt *string) error {
 			return err
 		}
 	}
-	if tmpl != nil {
-		kv["templates"], kv["versions"] = s.with(brain, *tmpl)
-	}
-	if len(kv) == 0 {
-		return nil
-	}
-	return conf.Update(Path(), kv)
+	return nil
 }
 
 // Restore re-saves brain's version i (0 = newest).
