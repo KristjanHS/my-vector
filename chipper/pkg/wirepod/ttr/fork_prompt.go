@@ -1,9 +1,7 @@
 package wirepod_ttr
 
 import (
-	"bytes"
 	"encoding/json"
-	"net/http"
 	"os"
 	"time"
 
@@ -222,16 +220,9 @@ func forkOllamaTier(r *openai.ChatCompletionRequest, esn, l string) {
 	r.Messages = msgs
 }
 
-// forkUnload asks the Ollama at base to drop model from memory now (native /api/generate, keep_alive 0).
+// forkUnload asks the Ollama at base to drop model from memory now.
 func forkUnload(base, model string) {
-	body, _ := json.Marshal(map[string]any{"model": model, "keep_alive": 0})
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Post(base+"/api/generate", "application/json", bytes.NewReader(body))
-	if err != nil {
+	if err := llm.Unload(base, model); err != nil {
 		logger.Println("myvector: unload " + model + ": " + err.Error())
-		return
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		logger.Println("myvector: unload " + model + ": " + resp.Status)
 	}
 }

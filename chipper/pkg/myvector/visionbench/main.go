@@ -5,14 +5,12 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -107,17 +105,10 @@ func request(model, sys, q string, jpeg []byte) openai.ChatCompletionRequest {
 	return r
 }
 
-// unload frees model's VRAM before the next one loads (keep_alive 0, as ttr forkUnload).
+// unload frees model's VRAM before the next one loads.
 func unload(base, model string) {
-	body, _ := json.Marshal(map[string]any{"model": model, "keep_alive": 0})
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Post(base+"/api/generate", "application/json", bytes.NewReader(body))
-	if err != nil {
+	if err := llm.Unload(base, model); err != nil {
 		fmt.Fprintln(os.Stderr, "unload "+model+": "+err.Error())
-		return
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		fmt.Fprintln(os.Stderr, "unload "+model+": "+resp.Status)
 	}
 }
 
