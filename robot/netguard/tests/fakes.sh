@@ -73,6 +73,7 @@ chmod +x "$tmp/bin/"*
 . "$robot/lib/tests/fakeclock.sh"; fakeclock_install "$tmp/bin" # arm timers park: a slow run never meets a fired rollback
 : >"$tmp/key"
 # env_file [VAR=value…]: a robot.env (the D7 facts; later lines override); prints its path
+# shellcheck disable=SC2120
 env_file() { local f; f=$(mktemp "$tmp/robot.XXXXXX.env")
   printf '%s\n' ROBOT_ESN=0 "ROBOT_IP=$bot_ts" ROBOT_SERVER=x "ROBOT_KEY=$tmp/key" "ROBOT_TTS_URL=http://$pc_ts:8091" \
     "PC_LAN_IP=$pc" "ROBOT_LAN_IP=$bot_lan" "$@" >"$f"; echo "$f"; }
