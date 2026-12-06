@@ -36,6 +36,8 @@ Not failures: 09:49 weather (intent served), 09:57 omelette milk question, 16:41
 | Q2 | build L9: "korda"/"mida sa ütlesid" → newest reply; "lõpuosa" → its last 2 sentences; no LLM call | `fork_canned.go` |
 | Q3 | read: fact `fd8e2e10-0` evidence "…tegin kogu protsessi valitsuse keele" (a remark, not "riigikeel"); API POST is login-gated → [USER] remove `fd8e2e10-0` + diary `0090927c@2026-11-10` on the memory page; (b) guard: a remark about language is no preference | memory store, `memory/extract.go` prompt |
 | Q4 | one wake-word barge-in sound test at Stage 6 (quiet lock + `scan.sh`) | — |
+| Q5 | L9 also en: "repeat that"/"repeat the end"; "korda" only as first word, "what did you say" only as the whole ask | `fork_canned.go` |
+| Q6 | L11: if the chat primes the name, add the "-le" addressee line to the Ollama template; keep only at ≥ 2 of 3 replays, else leave | Ollama template |
 
 ## Stages (one commit each, red demo first, `make check` before finishing)
 
