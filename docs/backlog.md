@@ -44,6 +44,7 @@
 
 ## Assistant-owed
 
+- Wake-word barge-in never fires: "Pumpkin Hippo" mid-reply (12-06 16:18, 35 s reply, KG Interrupter up) raised no robot wake event and no interrupt · robot-side trigger-word detection while speaking (vic-anim/vic-engine), `kgsim_interrupt.go` consumer · `journalctl -u wire-pod | grep -c "source: wake word"` > 0 after a mid-reply wake word.
 - OllamaEt reads junk page text aloud: "Kuulutus ei ole aktiivne!" from a kv.ee listing, "Suletud seifi ees on nimesilt." (2 of 10 news replies, `chainprobe -chain news.json -search -arms E`, 12-05) · `pkg/myvector/search` (which hit and why it passed `Relevant`: not investigated) · a `TestRelevant` or `clip` case from the logged hit
 - ⚠ Voice fallback sends "" to TTS (`myvector voice fallback: tts 400 … non-empty string required`, search-news-quality C7) · `pkg/myvector/voice` · a unit test of the emptied sentence → no TTS call (`systematic-debugging` first).
 - OllamaEt opener on results that miss the ask's topic: mis-heard "tiibi tootjate uudised" kept 2 of 5 hits on "tootja"/"finants" alone and apertus invented a Tibet story (`chainprobe -search`, 12-05) · `search.Relevant` or `forkPrefillSet` · that ask replays to "ei leidnud".
