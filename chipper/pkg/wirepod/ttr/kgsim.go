@@ -254,7 +254,7 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 
 	aireq := CreateAIReq(transcribedText, esn, false, isKG)
 
-	stream, err := forkLLMStream(c, ctx, aireq, esn) // my-vector: a templated et weather reply skips the LLM (fork_canned.go)
+	stream, err := forkLLMStream(c, ctx, aireq, esn) // my-vector: a canned reply (repeat, et weather, clock) skips the LLM (fork_canned.go)
 	if err != nil {
 		log.Printf("Error creating chat completion stream: %v", err)
 		if strings.Contains(err.Error(), "does not exist") && vars.APIConfig.Knowledge.Provider == "openai" {

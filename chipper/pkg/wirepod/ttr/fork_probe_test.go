@@ -103,4 +103,13 @@ func TestForkProbeLLMCanned(t *testing.T) {
 	if err != nil || res.RawAnswer != "Homme on Tallinnas kaks kraadi sooja." || calls != 0 {
 		t.Errorf("probe = %+v, %v after %d LLM calls; want the canned reply, no call", res, err, calls)
 	}
+	oldC := vars.RememberedChats
+	t.Cleanup(func() { vars.RememberedChats = oldC })
+	vars.RememberedChats = nil
+	said := "Esimene lause. Kas tahad veel midagi teada?" // L9: G2 must not drop the replayed question
+	PlaceChat(vars.RememberedChat{ESN: "esn", Chats: []openai.ChatCompletionMessage{
+		{Role: openai.ChatMessageRoleUser, Content: "räägi"}, {Role: openai.ChatMessageRoleAssistant, Content: said}}})
+	if res, err = ForkProbeLLMFull(context.Background(), "korda.", "esn"); err != nil || res.Answer != said || calls != 0 {
+		t.Errorf("repeat probe = %+v, %v after %d LLM calls; want %q spoken, no call", res, err, calls, said)
+	}
 }

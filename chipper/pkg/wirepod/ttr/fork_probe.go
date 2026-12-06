@@ -95,12 +95,13 @@ func ForkProbeLLMFull(ctx context.Context, transcribedText, esn string) (ForkPro
 	}
 	r := CreateAIReq(transcribedText, esn, false, false)
 	r.Stream = false
-	rep := forkRepeatFilter(esn)             // the stream goroutine's G2 snapshot: the chat before this turn
 	r, opener, pre := forkPrefillFor(r, esn) // forkLLMStream's news-ask opener (fork_prefill.go)
 	if pre {
 		res.Target += " (prefill " + opener + ")"
 	}
-	if cs, ok := forkCannedStreamFor(r, esn); ok { // forkLLMStream's templated weather turn: no LLM call
+	cs, canned := forkCannedStreamFor(r, esn)
+	rep := forkRepeatFilter(esn) // the stream goroutine's G2 snapshot after the canned take: the chat before this turn
+	if canned {                  // forkLLMStream's canned turn (repeat, weather, clock): no LLM call
 		res.Target += " (canned reply, no LLM)"
 		res.Finish, res.RawAnswer = string(openai.FinishReasonStop), cs.text
 		res.Answer = forkProbeSpoken(removeSpecialCharacters(res.RawAnswer), false, rep)

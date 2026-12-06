@@ -176,13 +176,16 @@ func forkPhotoNamed(text string) bool {
 // control, interrupter and speak-loop end, with no brain hop; true = handled. A dial error falls through. A non-KG
 // request (intent_graph's unmatched utterance) first gets StreamingKGSim's intent_greeting_hello answer, then control.
 // With a fresh photo, an F3 word or a photo-armed follow-up question ("?") asks about the kept photo instead (F4, F6,
-// L8: "ja valitsus teeb paha tööd." goes to the brain).
+// L8: "ja valitsus teeb paha tööd." goes to the brain; L9: a repeat ask "mida sa ütlesid?" goes to its canned replay).
 func forkPhotoTurn(req interface{}, esn string, isKG bool, text string) bool {
 	l := lang.Current()
 	heard := forkPhotos.TakeListen(esn) && isKG && forkChain.Count(esn) > 0
 	param, kind := "front", "phrase ask"
 	if !forkPhotoAsk(l, text) {
 		if _, ok := forkPhotos.Fresh(esn, forkNow()); !ok || !(heard && strings.Contains(text, "?") || forkPhotoNamed(text)) {
+			return false
+		}
+		if _, rep := forkRepeatReply(text, GetChat(esn).Chats); rep {
 			return false
 		}
 		param, kind = forkPhotoKept, "kept-photo ask"

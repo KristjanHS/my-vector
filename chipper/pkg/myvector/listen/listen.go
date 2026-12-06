@@ -18,7 +18,7 @@ var (
 	On = []string{"activate active listening", "activate the active listening", "turn on active listening",
 		"turn active listening on", "active listening on",
 		"aktiveeri aktiivne kuulamine", "aktiveerige aktiivne kuulamine", "aktiivne kuulamine sees",
-		"pidev kuulamine sees", "pideva kuulamise režiim sisse"}
+		"pidev kuulamine sees", "pidev kuulamine sisse", "pideva kuulamise režiim sisse", "pideva kuulamise režiim sees"}
 	Off = []string{"deactivate active listening", "deactivate the active listening", "turn off active listening",
 		"turn active listening off", "active listening off",
 		"deaktiveeri aktiivne kuulamine", "deaktiveerige aktiivne kuulamine", "aktiivne kuulamine välja",

@@ -26,16 +26,20 @@ func Zone(name string) *time.Location {
 	return loc
 }
 
-// Now is the {now} block: weekday, date and time of t in loc, in language l (et-EE native, else English).
-func Now(l string, t time.Time, loc *time.Location) string {
+// Now is brain's {now} block: weekday, date and time of t in loc, in language l (et-EE native, else English).
+func Now(brain, l string, t time.Time, loc *time.Location) string {
 	t = t.In(loc)
 	zone := loc.String()
 	if loc == time.Local {
 		zone = t.Format("MST") // "Local" tells the model nothing
 	}
 	if l == lang.Estonian {
-		return fmt.Sprintf("Praegu on %s, %d. %s %d, kell %d:%02d.", // no zone: apertus spoke "(Europe/Tallinn)" (L12)
+		s := fmt.Sprintf("Praegu on %s, %d. %s %d, kell %d:%02d",
 			etWeekdays[t.Weekday()], t.Day(), etMonths[t.Month()-1], t.Year(), t.Hour(), t.Minute())
+		if brain == OllamaEt {
+			return s + "." // no zone: apertus spoke "(Europe/Tallinn)" (L12)
+		}
+		return s + " (" + zone + ")."
 	}
 	return fmt.Sprintf("It is %s, %d %s %d, %02d:%02d (%s).", t.Weekday(), t.Day(), t.Month(), t.Year(), t.Hour(), t.Minute(), zone)
 }

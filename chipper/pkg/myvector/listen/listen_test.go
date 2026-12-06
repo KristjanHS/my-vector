@@ -12,11 +12,13 @@ func TestMatchTable(t *testing.T) {
 	on := []string{"hey vector, activate active listening", "Activate active listening!", "vector active listening on please",
 		"Hei Vektor, aktiveeri aktiivne kuulamine.", "palun aktiivne kuulamine sees", "Heivektor, aktiveeri aktiivne kuulamine.", "aktiveerige aktiivne kuulamine.",
 		"Hey Vector, turn on active listening.", "activate the active listening", "turn active listening on",
-		"activate active listering", "Pidev kuulamine sees.", "pideva kuulamise režiim sisse"}
+		"activate active listering", "Pidev kuulamine sees.", "pideva kuulamise režiim sisse",
+		"Pidev kuulamine sisse.", "pideva kuulamise režiim sees"}
 	off := []string{"hey vector, deactivate active listening", "active listening off.", "Hei Vektor, deaktiveeri, aktiivne kuulamine!",
 		"Ei, vektor, aktiivne kuulamine välja.", "aktiivne kuulamine välja", "deaktiveerige aktiivne kuulamine",
 		"hey vector, turn off active listening", "deactivate the active listening", "turn active listening off",
-		"deaktiveeriv aktiivne kuulamine", "deactivate active listering", "pidev kuulamine välja!", "Pideva kuulamise režiim välja."}
+		"deaktiveeriv aktiivne kuulamine", "deactivate active listering", "pidev kuulamine välja!", "Pideva kuulamise režiim välja.",
+		"Pidev kuulamine väljas."} // slip of "välja": no phrase of its own
 	misses := []string{"activate the lights", "listening to music", "ära aktiveeri aktiivne kuulamine",
 		"the active listening off switch", "ei aktiveeri aktiivne kuulamine", "can you activate active listening for me",
 		"active listening", "", "shut up", "don't turn on active listening", "turn on the lights", "turn off the lights",
@@ -98,6 +100,17 @@ func TestActivateTwiceKeepsState(t *testing.T) {
 	if !b.busy || b.streak != 1 || !s.Echo("a", at(7, 12, 1), at(7, 12, 2)) || !b.since.Equal(at(7, 12, 3)) {
 		t.Fatalf("second Activate: busy=%v streak=%d since=%v echo=%v, want busy, 1, 12:03, echo kept",
 			b.busy, b.streak, b.since, s.Echo("a", at(7, 12, 1), at(7, 12, 2)))
+	}
+}
+
+// No phrase sits within slip of an opposite-direction phrase: a slip there would flip on/off.
+func TestNoSlipFlip(t *testing.T) {
+	for _, d := range []struct{ from, to []string }{{On, Off}, {Off, On}} {
+		for _, p := range d.from {
+			if n := slip(quiet.Tokens(p), d.to); n <= slipMax {
+				t.Errorf("%q is %d edits from an opposite phrase", p, n)
+			}
+		}
 	}
 }
 

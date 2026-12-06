@@ -99,7 +99,7 @@ func forkSystem(esn, last, l, brain, search string, photo bool) string {
 		search = prompt.NoSearch(brain)
 	}
 	return prompt.Render(s.Live(brain), prompt.Vars{
-		Now:      prompt.Now(l, forkNow(), forkBotZone(esn)),
+		Now:      prompt.Now(brain, l, forkNow(), forkBotZone(esn)),
 		Lang:     prompt.LangLine(brain, l),
 		User:     s.User(brain),
 		Facts:    facts,

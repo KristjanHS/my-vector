@@ -8,5 +8,5 @@ func forkFlushUnpunctuated(chunks []string, tail string) ([]string, bool) {
 	if len(chunks) > 0 || strings.TrimSpace(tail) == "" {
 		return chunks, false
 	}
-	return []string{strings.TrimSpace(tail)}, true
+	return []string{forkUnlist(tail)}, true
 }

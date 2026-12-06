@@ -44,7 +44,7 @@ func forkSplitSentence(buf string) (sentence, rest string, ok bool) {
 		default:
 			continue
 		}
-		return strings.TrimSpace(forkListNum.ReplaceAllString(s[:end], "$1")), s[end:], true
+		return forkUnlist(s[:end]), s[end:], true
 	}
 	return "", buf, false
 }
@@ -57,7 +57,7 @@ func forkFlushHeld(chunks []string, tail string) (_ []string, _ string, held str
 	if len(chunks) == 0 || strings.TrimSpace(tail) == "" {
 		return chunks, tail, ""
 	}
-	held = strings.TrimSpace(tail)
+	held = forkUnlist(tail)
 	return append(chunks, held), "", held
 }
 
@@ -71,11 +71,11 @@ func forkCutTail(tail string, none bool) string {
 	for s, r, ok := forkSplitSentence(buf); ok; s, r, ok = forkSplitSentence(buf) {
 		kept, buf = append(kept, s), r
 	}
-	if rest := strings.TrimSpace(buf); strings.HasSuffix(rest, ".") {
+	if rest := forkUnlist(buf); strings.HasSuffix(rest, ".") {
 		kept = append(kept, rest) // held by forkSplitSentence at the buffer end
 	}
 	if len(kept) == 0 && none {
-		return strings.TrimSpace(tail)
+		return forkUnlist(tail)
 	}
 	return strings.Join(kept, " ")
 }
@@ -116,8 +116,11 @@ func forkSignalHeld(speakReady chan string, held string) {
 	}()
 }
 
-// forkListNum is a list number at a line start, for forkSplitSentence to drop.
+// forkListNum is a list number at a line start, for forkUnlist to drop.
 var forkListNum = regexp.MustCompile(`(^|\n)[ \t]*\d{1,2}\.[ \t]+`)
+
+// forkUnlist is a chunk trimmed and without its line-start list numbers: every split and flush path speaks through it (L10).
+func forkUnlist(s string) string { return strings.TrimSpace(forkListNum.ReplaceAllString(s, "$1")) }
 
 // forkListNumber reports whether the '.' at s[i] closes a 1–2 digit number that starts a line.
 func forkListNumber(s string, i int) bool {
@@ -135,10 +138,10 @@ func forkListNumber(s string, i int) bool {
 	return k == 0 || s[k-1] == '\n'
 }
 
-// forkExtraBit appends upstream's "content after the last punctuation mark" only when it holds text:
-// a whitespace-only remainder was spoken as an empty TTS request (tts 400, L13).
+// forkExtraBit appends upstream's "content after the last punctuation mark" as forkUnlist keeps it, only when it holds
+// text: a whitespace-only remainder was spoken as an empty TTS request (tts 400, L13).
 func forkExtraBit(chunks []string, bit string) []string {
-	if strings.TrimSpace(bit) == "" {
+	if bit = forkUnlist(bit); bit == "" {
 		return chunks
 	}
 	return append(chunks, bit)

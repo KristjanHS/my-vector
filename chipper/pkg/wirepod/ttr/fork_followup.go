@@ -194,8 +194,13 @@ type forkRepeats struct {
 	dropped int
 }
 
+// forkRepeatFilter runs after the turn's forkCannedStreamFor: a taken canned repeat (L9) replays a remembered reply
+// on purpose, so its filter holds nothing and drops no sentence.
 func forkRepeatFilter(esn string) *forkRepeats {
 	r := &forkRepeats{esn: esn}
+	if _, ok := forkRepeatTaken.LoadAndDelete(esn); ok {
+		return r
+	}
 	for _, m := range GetChat(esn).Chats {
 		if m.Role == openai.ChatMessageRoleAssistant {
 			r.said = append(r.said, m.Content)

@@ -72,6 +72,8 @@ func TestForkCutTail(t *testing.T) {
 		{" Aasta on 2026.", false, "Aasta on 2026."},
 		{" Kell on 10.1", false, ""}, // a number cut mid-way is not a sentence end
 		{" Kell on 10.10. Siis", false, "Kell on 10.10."},
+		{"Siin:\n1. Tee.\n2. Söö.", false, "Siin:\nTee. Söö."}, // L10: the held last item speaks no number
+		{"\n2. Söö", true, "Söö"},
 	} {
 		if got := forkCutTail(c.tail, c.none); got != c.want {
 			t.Errorf("forkCutTail(%q, %v) = %q, want %q", c.tail, c.none, got, c.want)
@@ -159,6 +161,27 @@ func TestForkStreamListReply(t *testing.T) {
 	got := forkStream("Sammud:\n   1", ". Tee vett.\n   2. Söö", " hästi.\n")
 	if want := []string{"Sammud:\nTee vett.", "Söö hästi."}; !reflect.DeepEqual(got, want) {
 		t.Errorf("list reply = %q; want %q", got, want)
+	}
+}
+
+// L10: the last list item, held at the buffer end and flushed at EOF, speaks no number; a mid-line "2." stays.
+func TestForkStreamListTail(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want []string
+	}{
+		{"Siin:\n1. Tee.\n2. Söö.", []string{"Siin:\nTee.", "Söö."}},
+		{"Siin:\n1. Tee.\n2. Söö", []string{"Siin:\nTee.", "Söö"}},
+		{"2. Söö", []string{"Söö"}},
+		{"Siin:\n1. Tee.\nLõpp on 2. detsembril", []string{"Siin:\nTee.", "Lõpp on 2. detsembril"}},
+		{"Kohtume 2. detsembril.", []string{"Kohtume 2. detsembril."}},
+	} {
+		if got := forkStream(c.in); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("forkStream(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+	if got := forkExtraBit([]string{"Tee."}, "\n2. Söö"); !reflect.DeepEqual(got, []string{"Tee.", "Söö"}) {
+		t.Errorf("extra bit list item = %q", got)
 	}
 }
 

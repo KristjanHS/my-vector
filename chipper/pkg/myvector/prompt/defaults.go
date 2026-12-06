@@ -183,7 +183,7 @@ const SampleEmotions = "happy, veryHappy, sad, verySad, angry, frustrated, darti
 // (OllamaEt's in Estonian, as userFor picks it).
 func Sample(brain, l string) Vars {
 	return Vars{
-		Now:      Now(l, time.Date(2026, 11, 7, 7, 43, 0, 0, time.UTC), Zone("Europe/Tallinn")),
+		Now:      Now(brain, l, time.Date(2026, 11, 7, 7, 43, 0, 0, time.UTC), Zone("Europe/Tallinn")),
 		Lang:     LangLine(brain, l),
 		User:     userFor(brain, "Mari lives in Tartu and loves football.", "Mari elab Tartus ja armastab jalgpalli."),
 		Speech:   SpeechBlock(brain),

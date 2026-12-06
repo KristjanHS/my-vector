@@ -34,7 +34,7 @@ func forkPrefillSet(esn, last, l, brain, block string, prev []string) {
 	if search.NewsAsk(last, prev, l) {
 		opener = forkNewsOpener
 	}
-	forkPrefill.Store(esn, forkCannedReply{last, opener})
+	forkPrefill.Store(esn, forkCannedReply{ask: last, text: opener})
 }
 
 // forkPrefillFor takes esn's opener when it was built for req's last message: req gains it as a trailing assistant

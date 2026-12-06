@@ -86,6 +86,20 @@ func TestForkPhotoFollowReuse(t *testing.T) {
 	}
 }
 
+// L9: in a photo-armed listen a repeat ask, "?" and all, replays the last reply instead of asking about the photo.
+func TestForkPhotoFollowRepeat(t *testing.T) {
+	for _, ask := range []string{"mida sa ütlesid?", "What did you say?"} {
+		r := usePhotoRig(t)
+		photoAnswered(t, r)
+		if _, skip := forkBegin(nil, followESN, true, ask); skip {
+			t.Fatalf("%q: armed repeat ask skipped", ask)
+		}
+		if forkPhotoTurn(nil, followESN, true, ask) {
+			t.Errorf("%q in a photo-armed listen went to the kept photo", ask)
+		}
+	}
+}
+
 // F2 / F3: no reuse without a fresh photo, nor for an utterance with no F3 word outside a photo-armed listen; a photo
 // phrase while fresh takes a new photo.
 func TestForkPhotoFollowFallsThrough(t *testing.T) {
