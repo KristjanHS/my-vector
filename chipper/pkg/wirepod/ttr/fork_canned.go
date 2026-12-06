@@ -24,9 +24,13 @@ var forkWeatherTemplate = search.WeatherReply
 // forkCannedZone is esn's home zone for a canned reply; a var so tests pin it.
 var forkCannedZone = forkBotZone
 
-// forkCannedSet gives an OllamaEt Weather ask its search.WeatherReply and a world-clock ask its forkClockReply; any
-// other ask clears esn's.
+// forkCannedSet gives a repeat ask (any brain) its forkRepeatReply, an OllamaEt Weather ask its search.WeatherReply
+// and a world-clock ask its forkClockReply; any other ask clears esn's.
 func forkCannedSet(esn, last, l, brain string) {
+	if r, ok := forkRepeatReply(last, GetChat(esn).Chats); ok {
+		forkCanned.Store(esn, forkCannedReply{last, r})
+		return
+	}
 	if brain == prompt.OllamaEt {
 		zone := forkCannedZone(esn)
 		r, ok := forkWeatherTemplate(last, l, forkWeatherInessive, zone)

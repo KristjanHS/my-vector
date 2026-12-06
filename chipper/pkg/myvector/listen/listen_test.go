@@ -12,15 +12,15 @@ func TestMatchTable(t *testing.T) {
 	on := []string{"hey vector, activate active listening", "Activate active listening!", "vector active listening on please",
 		"Hei Vektor, aktiveeri aktiivne kuulamine.", "palun aktiivne kuulamine sees", "Heivektor, aktiveeri aktiivne kuulamine.", "aktiveerige aktiivne kuulamine.",
 		"Hey Vector, turn on active listening.", "activate the active listening", "turn active listening on",
-		"activate active listering"}
+		"activate active listering", "Pidev kuulamine sees.", "pideva kuulamise režiim sisse"}
 	off := []string{"hey vector, deactivate active listening", "active listening off.", "Hei Vektor, deaktiveeri, aktiivne kuulamine!",
 		"Ei, vektor, aktiivne kuulamine välja.", "aktiivne kuulamine välja", "deaktiveerige aktiivne kuulamine",
 		"hey vector, turn off active listening", "deactivate the active listening", "turn active listening off",
-		"deaktiveeriv aktiivne kuulamine", "deactivate active listering"}
+		"deaktiveeriv aktiivne kuulamine", "deactivate active listering", "pidev kuulamine välja!", "Pideva kuulamise režiim välja."}
 	misses := []string{"activate the lights", "listening to music", "ära aktiveeri aktiivne kuulamine",
 		"the active listening off switch", "ei aktiveeri aktiivne kuulamine", "can you activate active listening for me",
 		"active listening", "", "shut up", "don't turn on active listening", "turn on the lights", "turn off the lights",
-		"I was actively listening to the radio and then turned it off", "aktiivne kuulamine see", "activate active lists"}
+		"I was actively listening to the radio and then turned it off", "aktiivne kuulamine see", "activate active lists", "pideva kuulamise režiim.", "pidev kuulamine"}
 	for _, s := range on {
 		if isOn, ok := Match(s); !ok || !isOn {
 			t.Errorf("Match(%q) = %v %v, want on", s, isOn, ok)
