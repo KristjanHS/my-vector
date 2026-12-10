@@ -57,26 +57,33 @@ I built my-vector with coding agents. Every change starts as a written plan with
 
 Map of the docs, plans and archived plans: [docs/README.md](docs/README.md). Method and agent configuration: [claudeconf](https://github.com/KristjanHS/claudeconf).
 
+**For engineering managers:** this repo is one worked example of the delivery process I describe in
+[claudeconf/docs/delivery-process.md](https://github.com/KristjanHS/claudeconf/blob/main/docs/delivery-process.md).
+The measurements behind that process are in [claudeconf/docs/measurements](https://github.com/KristjanHS/claudeconf/blob/main/docs/measurements/README.md).
+
 <!-- agentic-stats:start -->
 | Metric | Value | Definition |
 |---|---|---|
-| Tests | +609 over wire-pod | static count: lines matching `^func Test\w*\(` in `*_test.go`; `^\s*(async\s+)?def test_` in `test_*.py`, `*/test_*.py`, `*_test.py` at HEAD, excl. `.claude`; `.each`/parametrized cases count once (delta vs wire-pod) |
-| CI gates | 1 | workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded |
+| Tests | +648 over wire-pod | static count: lines matching `^func Test\w*\(` in `*_test.go`; `^\s*(async\s+)?def test_` in `test_*.py`, `*/test_*.py`, `*_test.py` at HEAD, excl. `.claude`; `.each`/parametrized cases count once (delta vs wire-pod) |
+| CI gates | 2 | workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded |
 | Releases | — | not tracked |
 | ADRs | — | not tracked |
-| Lines | +45641 over wire-pod | scc code lines (no blanks/comments) at HEAD, excl. docs/data formats, `.claude` (delta vs wire-pod) |
-| In prod since | — | first production deploy (manual) |
 <!-- agentic-stats:end -->
 
 ## Tests
 
 `make check` runs the upstream-drift guard, shell syntax checks, the fork's Go tests and the host tests for the firmware patches. CI runs `make check` on each push and pull request to main ([check.yml](.github/workflows/check.yml)). The firmware checks that need a wire-os-victor clone skip there, as do the TTS and STT pytest suites, which need their venvs. A second workflow builds the Docker image and signs it with cosign on each push to main.
 
-## Limits
+## Limitations
 
 - STT needs an NVIDIA GPU, and the first `make stt-setup` downloads about 6 GB. The first `make tts-setup` downloads about 3 GB.
 - wire-pod, TTS and STT run as systemd units, so the host needs systemd (enable it under WSL2).
 - The robot must be unlocked and run WireOS with the 22 patches in `robot/firmware/series`.
+- Only English (`en-US`) and Estonian (`et-EE`) are wired in (`lang.Supported` in `chipper/pkg/myvector/lang`).
+- Pairing, robot setup and the built-in voice commands are upstream wire-pod's. I add to them and do not replace them, so the robot must be set up on wire-pod first.
+- Claude answers need an Anthropic API key, and web search and the weather forecast need an internet connection. Only the local Ollama answers work offline.
+- CI skips the firmware checks that need a wire-os-victor clone and the TTS and STT pytest suites. I run those on my own machine.
+- Behaviour on the robot itself is checked by hand, and the live checks still owed are listed in [docs/backlog.md](docs/backlog.md).
 
 ## Credits
 

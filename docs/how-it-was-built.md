@@ -310,7 +310,7 @@ the camera now resolves a full target the same way the brain does, and the reque
  }
 ```
 
-An earlier review the same day had already deleted another leftover of the same kind: `forkTopP`, a per-model
+An earlier review had already deleted another leftover of the same kind: `forkTopP`, a per-model
 `top_p` patch that a new per-model sampling table had made dead
 ([fd28127](https://github.com/KristjanHS/my-vector/commit/fd28127)).
 
@@ -379,7 +379,7 @@ In August 2026 wire-pod merged #521 from Tomas Kafka. Both of its LLM requests, 
 +		MaxCompletionTokens: 2048,
 ```
 
-my-vector branched from wire-pod on 2026-11-02 at #538
+my-vector branched from wire-pod later, at #538
 ([2105e86](https://github.com/KristjanHS/my-vector/commit/2105e86)), so #521 was already in the base. There was no
 conflict to resolve, but every fork request built on upstream's struct inherited the new field. The fork keeps those
 two upstream lines unchanged and sets its own cap afterwards, in `forkAIReq` and `forkCameraReq`.
@@ -440,7 +440,7 @@ The review of the stage range found two more requests built the same way: the Te
 `TestLLMTestHandler` reads the body the fake server received: `max_tokens` only for Ollama, `max_completion_tokens`
 only for Claude. Its red demos, the Ollama swap removed and a Claude ping with `MaxTokens`, failed with "want
 max_tokens only" and "want max_completion_tokens only". The Claude side kept upstream's field, with one more
-adjustment the same day: Claude thinks inside `max_completion_tokens`, so a 32-token Test ping could come back
+adjustment in a later commit: Claude thinks inside `max_completion_tokens`, so a 32-token Test ping could come back
 empty, and the cap went to 256 ([88dc9e5](https://github.com/KristjanHS/my-vector/commit/88dc9e5)).
 
 ### Verification
