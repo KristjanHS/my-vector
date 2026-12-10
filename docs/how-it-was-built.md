@@ -2,13 +2,12 @@
 
 ## Hard debugging: the crash the agent blamed on memory corruption
 
-Plan: [vic-anim SeAssert hunt](plans/archive/2026-11-07-vic-anim-seassert.md) ·
+Plan: vic-anim SeAssert hunt ·
 Commits: [52759a3](https://github.com/KristjanHS/my-vector/commit/52759a3) hunt →
 [09da0bb](https://github.com/KristjanHS/my-vector/commit/09da0bb) archived, no repro →
 [323f20b](https://github.com/KristjanHS/my-vector/commit/323f20b) root cause, plan reopened →
 [97812eb](https://github.com/KristjanHS/my-vector/commit/97812eb) fix ·
-Review fix: [63bc3aa](https://github.com/KristjanHS/my-vector/commit/63bc3aa) ·
-Archive: [2026-11-07-vic-anim-seassert.md](plans/archive/2026-11-07-vic-anim-seassert.md)
+Review fix: [63bc3aa](https://github.com/KristjanHS/my-vector/commit/63bc3aa)
 
 ### What the agent did
 
@@ -105,12 +104,11 @@ The same commit trimmed the plan to its rulings and archived it.
 
 ## Design rejected: the agent's winning opener credited the wrong source
 
-Plan: [search news quality](plans/archive/2026-11-11-search-news-quality.md) ·
+Plan: search news quality ·
 Commits: [0c5b2d0](https://github.com/KristjanHS/my-vector/commit/0c5b2d0) opener + replay arms →
 [e187702](https://github.com/KristjanHS/my-vector/commit/e187702) news-ask timeout and fallback (ruling Q16) ·
 Review fixes: [79ce09b](https://github.com/KristjanHS/my-vector/commit/79ce09b),
-[ba580f9](https://github.com/KristjanHS/my-vector/commit/ba580f9) ·
-Archive: [2026-11-11-search-news-quality.md](plans/archive/2026-11-11-search-news-quality.md)
+[ba580f9](https://github.com/KristjanHS/my-vector/commit/ba580f9)
 
 ### What the agent did
 
@@ -176,14 +174,13 @@ backlog as an open item rather than into a quick patch, and the plan was archive
 
 ## Agent bug caught: a removed memory fact could still reach the model
 
-Plan: [memory M2](plans/archive/2026-11-08-memory-m2.md) ·
+Plan: memory M2 ·
 Commits: [9d59701](https://github.com/KristjanHS/my-vector/commit/9d59701) …
 [01dddbd](https://github.com/KristjanHS/my-vector/commit/01dddbd) build stages →
 [f6cdbd4](https://github.com/KristjanHS/my-vector/commit/f6cdbd4) review findings into the plan ·
 Review fixes: [a68b590](https://github.com/KristjanHS/my-vector/commit/a68b590),
 [2f8db93](https://github.com/KristjanHS/my-vector/commit/2f8db93) ·
-Archive: [2026-11-08-memory-m2.md](plans/archive/2026-11-08-memory-m2.md)
-([28f8211](https://github.com/KristjanHS/my-vector/commit/28f8211))
+Archived: [28f8211](https://github.com/KristjanHS/my-vector/commit/28f8211))
 
 ### What the agent did
 
@@ -264,12 +261,11 @@ line restored. The plan was archived with the next batch of work.
 
 ## Agent debt deleted: the one-off vision helper the setting replaced
 
-Plan: [vision setting](plans/archive/2026-11-08-vision-setting.md) ·
+Plan: vision setting ·
 Commits: [fba3499](https://github.com/KristjanHS/my-vector/commit/fba3499) `VisionModel` deleted, camera
 target resolved like the brain's ·
 Review fix: [516c1b1](https://github.com/KristjanHS/my-vector/commit/516c1b1) ·
-Archive: [2026-11-08-vision-setting.md](plans/archive/2026-11-08-vision-setting.md)
-([7829a54](https://github.com/KristjanHS/my-vector/commit/7829a54))
+Archived: [7829a54](https://github.com/KristjanHS/my-vector/commit/7829a54))
 
 ### What the agent did
 
@@ -356,12 +352,11 @@ The rest of the plan (the setting itself, a local vision benchmark, the settings
 
 Upstream: [wire-pod #521](https://github.com/kercre123/wire-pod/pull/521), merge
 [5462556](https://github.com/KristjanHS/my-vector/commit/5462556) ·
-Plan: [prompt templates](plans/archive/2026-11-07-prompt-templates.md) ·
+Plan: prompt templates ·
 Commits: [d8d5741](https://github.com/KristjanHS/my-vector/commit/d8d5741) reply cap on upstream's field →
 [c3d47cd](https://github.com/KristjanHS/my-vector/commit/c3d47cd) Ollama capped with `max_tokens` ·
 Review fix: [cd12589](https://github.com/KristjanHS/my-vector/commit/cd12589) ·
-Archive: [2026-11-07-prompt-templates.md](plans/archive/2026-11-07-prompt-templates.md)
-([424800e](https://github.com/KristjanHS/my-vector/commit/424800e))
+Archived: [424800e](https://github.com/KristjanHS/my-vector/commit/424800e))
 
 ### What came upstream
 

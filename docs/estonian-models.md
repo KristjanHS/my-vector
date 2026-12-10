@@ -14,7 +14,7 @@ wire-pod's **Language, brain & voice** page (`/myvector/voice`). English keeps i
 `et-stt/` serves one faster-whisper model on the GPU (`127.0.0.1:8092`) and swaps it when the language changes:
 TalTech's Estonian fine-tune for `et-EE`, stock [deepdml/faster-whisper-large-v3-turbo-ct2](https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2) for `en-US`.
 `make stt-setup` downloads both into `robot/work/et-stt/models/` (~6 GB); `make stt-enable` installs `myvector-stt.service`.
-Word error rate on FLEURS et: TalTech 8.5 %, stock turbo 18.1 % ([research](plans/archive/2026-11-05-estonian-language-mode.md)).
+Word error rate on FLEURS et: TalTech 8.5 %, stock turbo 18.1 % (Estonian language mode research plan).
 
 ## Estonian voices (TTS)
 
@@ -40,8 +40,8 @@ stays on `gemma4:e4b-it-qat` / `qwen3.5:4b`, which do better in English.
 
 How they were picked: 16 Estonian asks judged side by side against gemma4, EuroLLM and gemma3-12b
 (EstLLM-1125 62.4, Apertus 60.2, gemma4 29.8 of 100; replies and scores in
-[the research plan](plans/archive/2026-11-08-et-llm-research.md)). Apertus stayed the brain after the Estonian prompt
-tuning ([2026-11-10-ollama-et-prompt.md](plans/archive/2026-11-10-ollama-et-prompt.md), ruling R1).
+the et LLM research plan). Apertus stayed the brain after the Estonian prompt
+tuning (Ollama et prompt plan, ruling R1).
 
 ### Use one
 

@@ -44,7 +44,7 @@ The alternative was editing wire-pod's files in place. Updates come in with `git
 
 ### Tailscale on the robot
 
-The robot has to stay safe on public WiFi, and keep working away from home while the PC stays there. [The WiFi security plan](plans/archive/2026-11-07-public-wifi-security.md) compared four options. The chosen one runs `tailscaled` on the robot itself ([shipped plan](plans/archive/2026-11-10-robot-tailscale.md)). The robot then talks only to the PC's tailnet address, and its firewall drops everything on `wlan0` except established traffic, DHCP and Tailscale's UDP.
+The robot has to stay safe on public WiFi, and keep working away from home while the PC stays there. The WiFi security plan compared four options. The chosen one runs `tailscaled` on the robot itself (shipped in the robot Tailscale plan). The robot then talks only to the PC's tailnet address, and its firewall drops everything on `wlan0` except established traffic, DHCP and Tailscale's UDP.
 
 Hardening in place on the shared WiFi (own CA, pinned hosts, API auth) was rejected because it needs the most firmware patching and still fails behind a captive portal or with client isolation. A phone or laptop hotspot is free, but it does nothing when the PC stays at home. A travel router (about €40–120) handles captive portals with no firmware work. It is one more device to carry, though, and like the hotspot it leaves the home network unprotected.
 

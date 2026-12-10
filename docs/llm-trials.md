@@ -50,7 +50,7 @@ echo 'OPENAI_API_KEY=sk-...' >> ~/.config/my-vector/keys.env
 | # | works on robot? | first words (`ping`) | answer quality | notes |
 |---|-----------------|----------------------|----------------|-------|
 | 1 | yes, answers in ~1 s | 0.34 s (measured) | good, on-topic | Vector's voice hard to hear → wants a soft female voice |
-| 2 | sad story: yes; "what do you see": failed → fixed `381bf77`, retest after restart | 0.32 s | long story, ok | voice → `2026-11-05-vector-voice-research.md` (docs/plans/) |
+| 2 | sad story: yes; "what do you see": failed → fixed `381bf77`, retest after restart | 0.32 s | long story, ok | voice → the vector voice research plan (docs/plans/) |
 | 3 | | 0.5–0.6 s (measured) | | |
 | 4 | | | | |
 | 5 | | | | |
@@ -68,7 +68,7 @@ scripts/llm.sh use ollama                   # save + ping; expect an answer with
 
 Then ask Vector a question (see "How to ask" above). Things to try:
 
-- Default `gemma4:e4b-it-qat` since 2026-11-09 (was `qwen3.5:4b`, blind mean 4.40 vs `gemma3:4b-it-qat` 3.70; wire-pod sends `reasoning_effort: none`).
+- Default `gemma4:e4b-it-qat` (was `qwen3.5:4b`, blind mean 4.40 vs `gemma3:4b-it-qat` 3.70; wire-pod sends `reasoning_effort: none`).
 - Another installed model: `scripts/llm.sh models ollama`, then e.g. `scripts/llm.sh use ollama cas/mistral-7b-instruct-v0.3:latest`.
   Avoid `deepseek-r1` (it "thinks out loud", and Vector would read that out) and the coder models.
 - `scripts/llm.sh use ollama --intentgraph` to skip the "I have a question" step.
