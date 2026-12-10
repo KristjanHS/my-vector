@@ -30,7 +30,7 @@ row applies.
 | reply cap (normal / long ask) | by brain, not model: `prompt.ReplyCap` / `prompt.LongReplyCap`; `max_tokens` on Ollama, else `max_completion_tokens` | 300 / 1000 | 300 / 1000 | 1024 / 2048 | Ollama 300 / 1000, other 1024 / 2048 |
 
 Upstream's request builders still set `temperature 1, top_p 1`; `forkAIReq` and `forkCameraReq` overwrite both from the
-table. The web page's model-test ping (`llm/http.go`) sends no sampling fields. Before 2026-11-08, every non-Claude
+table. The web page's model-test ping (`llm/http.go`) sends no sampling fields. Before that change, every non-Claude
 model got that `1 / 1`. That is neither model's recommendation, and it overrode the Modelfile's `top_p 0.95`.
 A Qwen3.5 model on a non-Ollama endpoint gets the thinking-off values without `reasoning_effort: none`.
 
@@ -81,7 +81,7 @@ Rendered by Ollama for system S plus user U, thinking off:
 <|im_start|>system\nS<|im_end|>\n<|im_start|>user\nU<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n
 ```
 
-## Live check (2026-11-08, this PC's Ollama)
+## Live check (this PC's Ollama)
 
 System prompt "always reply in one sentence starting with BEEP", question "What is 17 times 3?", `max_tokens 120`:
 

@@ -360,7 +360,7 @@ Archived: [424800e](https://github.com/KristjanHS/my-vector/commit/424800e)
 
 ### What came upstream
 
-In August 2026 wire-pod merged #521 from Tomas Kafka. Both of its LLM requests, the spoken answer built in
+Later, wire-pod merged #521 from Tomas Kafka. Both of its LLM requests, the spoken answer built in
 `CreateAIReq` and the camera question in `DoGetImage`, moved their 2048-token cap from `MaxTokens` to
 `MaxCompletionTokens`: GPT-5 era models reject `max_tokens`, and go-openai refuses to send it at all for `gpt-5`,
 `o1`, `o3` and `o4` model names
