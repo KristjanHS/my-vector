@@ -1,6 +1,6 @@
 # Model prompt formats
 
-How each LLM in use wants its prompt formatted, and what this fork sends. Researched 2026-11-08 against
+How each LLM in use wants its prompt formatted, and what this fork sends. Researched against
 Ollama 0.40.14 (Windows), the Hugging Face model cards and chat templates, and Ollama's `model/renderers/`.
 
 Models in use: `gemma4:e4b-it-qat` (en-US chat, et-EE default when unsaved, `listen.Model`); `qwen3.5:4b` (camera, `DefaultVisionEN`/`DefaultVisionET`);
@@ -30,7 +30,7 @@ row applies.
 | reply cap (normal / long ask) | by brain, not model: `prompt.ReplyCap` / `prompt.LongReplyCap`; `max_tokens` on Ollama, else `max_completion_tokens` | 300 / 1000 | 300 / 1000 | 1024 / 2048 | Ollama 300 / 1000, other 1024 / 2048 |
 
 Upstream's request builders still set `temperature 1, top_p 1`; `forkAIReq` and `forkCameraReq` overwrite both from the
-table. The web page's model-test ping (`llm/http.go`) sends no sampling fields. Before that change, every non-Claude
+table. The web page's model-test ping (`llm/http.go`) sends no sampling fields. Before the fork overwrote them, every non-Claude
 model got that `1 / 1`. That is neither model's recommendation, and it overrode the Modelfile's `top_p 0.95`.
 A Qwen3.5 model on a non-Ollama endpoint gets the thinking-off values without `reasoning_effort: none`.
 
