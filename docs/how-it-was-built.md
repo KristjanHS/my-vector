@@ -180,7 +180,7 @@ Commits: [9d59701](https://github.com/KristjanHS/my-vector/commit/9d59701) …
 [f6cdbd4](https://github.com/KristjanHS/my-vector/commit/f6cdbd4) review findings into the plan ·
 Review fixes: [a68b590](https://github.com/KristjanHS/my-vector/commit/a68b590),
 [2f8db93](https://github.com/KristjanHS/my-vector/commit/2f8db93) ·
-Archived: [28f8211](https://github.com/KristjanHS/my-vector/commit/28f8211))
+Archived: [28f8211](https://github.com/KristjanHS/my-vector/commit/28f8211)
 
 ### What the agent did
 
@@ -265,7 +265,7 @@ Plan: vision setting ·
 Commits: [fba3499](https://github.com/KristjanHS/my-vector/commit/fba3499) `VisionModel` deleted, camera
 target resolved like the brain's ·
 Review fix: [516c1b1](https://github.com/KristjanHS/my-vector/commit/516c1b1) ·
-Archived: [7829a54](https://github.com/KristjanHS/my-vector/commit/7829a54))
+Archived: [7829a54](https://github.com/KristjanHS/my-vector/commit/7829a54)
 
 ### What the agent did
 
@@ -356,7 +356,7 @@ Plan: prompt templates ·
 Commits: [d8d5741](https://github.com/KristjanHS/my-vector/commit/d8d5741) reply cap on upstream's field →
 [c3d47cd](https://github.com/KristjanHS/my-vector/commit/c3d47cd) Ollama capped with `max_tokens` ·
 Review fix: [cd12589](https://github.com/KristjanHS/my-vector/commit/cd12589) ·
-Archived: [424800e](https://github.com/KristjanHS/my-vector/commit/424800e))
+Archived: [424800e](https://github.com/KristjanHS/my-vector/commit/424800e)
 
 ### What came upstream
 
