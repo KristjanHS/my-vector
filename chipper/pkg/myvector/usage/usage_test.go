@@ -29,7 +29,7 @@ func TestClassify(t *testing.T) {
 		{"loopback empty text", net.ParseIP("127.0.0.1"), "", Test},
 		{"nil peer with text", nil, "hello", Test},
 		{"robot with text", robot, "what time is it", Real},
-		{"tailnet robot with text", net.ParseIP("192.0.2.7"), "hello", Real},
+		{"tailnet robot with text", net.ParseIP("100.64.0.7"), "hello", Real},
 		{"robot empty text", robot, "", None},
 		{"robot whitespace text", robot, " \t\n", None},
 	} {
@@ -123,12 +123,12 @@ var dottedQuad = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+`)
 
 func TestFileHoldsNoIP(t *testing.T) {
 	l := ledger(t)
-	for _, p := range []net.IP{robot, net.ParseIP("127.0.0.1"), net.ParseIP("192.0.2.7")} {
+	for _, p := range []net.IP{robot, net.ParseIP("127.0.0.1"), net.ParseIP("100.64.0.7")} {
 		if err := l.Count(Classify(p, "hello"), day1); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := l.Update("2026-11-20", func(r *Row) { r.Tailnet = "192.0.2.7" }); err == nil {
+	if err := l.Update("2026-11-20", func(r *Row) { r.Tailnet = "100.64.0.7" }); err == nil {
 		t.Error("Update accepted an IP as the tailnet value")
 	}
 	b, err := os.ReadFile(l.Path)
