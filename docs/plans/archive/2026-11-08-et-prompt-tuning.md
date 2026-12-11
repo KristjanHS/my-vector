@@ -75,7 +75,7 @@ Every arm is a delta on arm `0` (the live saved `ollama` template + today's requ
 | 4.1 | Ruled (user 2026-11-08): no `{user}` gate on any model; EstLLM-1125 = manual backup, config unchanged. Run EstLLM-1125 `-set leakholdout -think none -prompt 0,D -reps 1` (22 calls); D passes vs arm 0 when K lower, H ≥ 75 %, J drop ≤ 5, W m ≤ 35 / p90 ≤ 60, p90 latency ≤ +20 %. | this plan |
 | 4.2 | D passed → per-model header table in `prompt` keyed by model-name prefix, prepended to `s.Live(brain)` in `forkAIReq`; goldens regenerate; docs/model-prompt-formats.md §Main rule gains the header exception. D failed → close per §Metrics, no code. | `prompt/`, `ttr/fork_prompt.go`, `prompt/testdata/*.golden` |
 | 5.1 | `make check` green. `[USER]` live check (robot sound lock: `robot/quiet/quiet.sh status` first; volume as the user left it): ask 1 story + 1 how-to + "kus ma elan?" in Estonian on the shipped model → short prose, no ‹nimi›/‹kodukoht› in the first two, correct in the third. | — |
-| 5.2 | `code-reviewer` subagent on the 1.1–4.2 commit range. | — |
+| 5.2 | `code-reviewer` subagent on the commit range of steps 1.1–4.2. | — |
 
 ## Results
 

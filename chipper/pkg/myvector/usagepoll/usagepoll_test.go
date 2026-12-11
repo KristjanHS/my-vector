@@ -381,7 +381,7 @@ func TestSSHProbeLanes(t *testing.T) {
 	vars.RobotEnvPath = envsh
 	setEnv := func(lan string) {
 		t.Helper()
-		body := "ip=100.64.0.9 ssh_opts=(-i k)\n" + lan + "\nssh() { echo \"$@\"; }\n"
+		body := "ip=192.0.2.100 ssh_opts=(-i k)\n" + lan + "\nssh() { echo \"$@\"; }\n"
 		if err := os.WriteFile(envsh, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -394,14 +394,14 @@ func TestSSHProbeLanes(t *testing.T) {
 	}
 	setEnv("ROBOT_LAN_IP=192.0.2.9")
 	opts := "-i k -o ServerAliveInterval=5 -o ServerAliveCountMax=2 "
-	for probe, want := range map[string]string{"tailnet": opts + "root@100.64.0.9", "lan": opts + "root@192.0.2.9"} {
+	for probe, want := range map[string]string{"tailnet": opts + "root@192.0.2.100", "lan": opts + "root@192.0.2.9"} {
 		fn := map[string]func(context.Context) (string, error){"tailnet": SSHProbe, "lan": SSHProbeLAN}[probe]
 		out, err := fn(context.Background())
 		if err != nil || keep(out) != want {
 			t.Errorf("%s: got %q (%v), want %q", probe, keep(out), err, want)
 		}
 	}
-	for name, lan := range map[string]string{"unset": "", "same as ip": "ROBOT_LAN_IP=100.64.0.9"} {
+	for name, lan := range map[string]string{"unset": "", "same as ip": "ROBOT_LAN_IP=192.0.2.100"} {
 		setEnv(lan)
 		if out, err := SSHProbeLAN(context.Background()); err == nil || !strings.Contains(err.Error(), "no ROBOT_LAN_IP") {
 			t.Errorf("LAN %s: got %q, %v; want the no-ROBOT_LAN_IP error", name, out, err)

@@ -93,5 +93,5 @@ status line / warnings
    3. Stop Ollama, reload: warning + saved model only. Clear key: Claude group disabled with hint; saving a Claude profile without key → 400.
    4. Key hygiene: `grep -c sk-ant chipper/apiConfig.json` → 0; `curl -s localhost:8080/api/get_kg_api` and `/myvector/api/voice` show no full key; `git check-ignore -v chipper/myvectorConfig.json` matches.
    5. Save the upstream setup page's Knowledge form, ask again → journal still shows the fork profile. ET+Ollama "what do you see" → journal shows ET-model unload then vision-model unload.
-3. `Agent(subagent_type="code-reviewer")` over the Stage 1–4 commits.
+3. `Agent(subagent_type="code-reviewer")` over the commits of Stages 1–4.
 4. Update `docs/llm-trials.md` with the page-wins rule (Refactor-first §4).

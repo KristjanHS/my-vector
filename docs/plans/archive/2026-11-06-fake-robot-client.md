@@ -43,7 +43,7 @@ Status: ✅ SHIPPED · 2026-11-06 · `robot/work/live-check/fakebot` (`go build 
    1. `cd ~/projects/my-vector/chipper && go run ./pkg/myvector/fakebot -say "what time is it" -want intent_clock_time` → exit 0; `journalctl -u wire-pod | grep 'Intent Sent: intent_clock_time'` (C2 proven: no token sent).
    2. `-pcm` on a miccap `.pcm` (`robot/work/et-stt/mic/`) → exit 0, `QueryText` matches its `.txt`.
    3. Falsifier: `-say "what is the capital of France" -want intent_clock_time` → exit 1 (LLM path; robot speaks via SDK — ask first, volume stays 1).
-4. `Agent(subagent_type="code-reviewer")` over the Stage 1–3 commits.
+4. `Agent(subagent_type="code-reviewer")` over the commits of Stages 1–3.
 
 ## Rulings
 | id | ruling | edit site |

@@ -12,7 +12,7 @@ mkdir -p "$tmp/bin"
 cat >"$tmp/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
 while (($#)); do case $1 in -i | -o) shift 2 ;; root@*) to=${1#root@}; shift; break ;; *) shift ;; esac; done
-if [[ $to == 100.64.0.9 ]]; then [[ -e $FAKE/up ]] || { echo "ssh: fake failure"; exit "${FAKE_TS_RC:-255}"; }; exit 0; fi
+if [[ $to == 192.0.2.100 ]]; then [[ -e $FAKE/up ]] || { echo "ssh: fake failure"; exit "${FAKE_TS_RC:-255}"; }; exit 0; fi
 [[ -n ${FAKE_PROBE:-} ]] || exit 255 # no LAN ssh
 case $* in *restart*) echo restart >>"$FAKE/calls"; : >"$FAKE/up" ;; *) printf '%s\n' "$FAKE_PROBE" "Sat 2026-12-05 16:42:58 EET" "${FAKE_CRASH:-}" ;; esac
 EOF
@@ -21,7 +21,7 @@ printf '#!/bin/sh\n[ "${FAKE_PING:-down}" = up ]\n' >"$tmp/bin/ping"
 printf '#!/bin/sh\n:\n' >"$tmp/bin/sleep"
 chmod +x "$tmp/bin/"*
 : >"$tmp/key"
-printf '%s\n' ROBOT_ESN=0 ROBOT_IP=100.64.0.9 ROBOT_LAN_IP=192.0.2.9 ROBOT_SERVER=x "ROBOT_KEY=$tmp/key" >"$tmp/robot.env"
+printf '%s\n' ROBOT_ESN=0 ROBOT_IP=192.0.2.100 ROBOT_LAN_IP=192.0.2.9 ROBOT_SERVER=x "ROBOT_KEY=$tmp/key" >"$tmp/robot.env"
 run() { # [VAR=value…] -- [doctor.sh args]; tailnet down unless $tmp/up exists
   local envs=(); while [[ $1 != -- ]]; do envs+=("$1"); shift; done; shift
   env PATH="$tmp/bin:$PATH" ROBOT_ENV="$tmp/robot.env" FAKE="$tmp" "${envs[@]}" "$here/../doctor.sh" "$@" 2>&1
@@ -56,7 +56,7 @@ out=$(run "FAKE_PROBE=active down 900 300" -- --heal) || die "--heal exit $?: $o
 wifi() { env PATH="$tmp/bin:$PATH" ROBOT_ENV="$tmp/robot.env" FAKE="$tmp" MYVECTOR_QUIET_FILE="$tmp/none" "$@" "$here/../../wifi/wifi.sh" status 2>&1; }
 rm "$tmp/up"
 if out=$(wifi "FAKE_PROBE=active down 900 300"); then die "wifi.sh status passed with the tailnet down: $out"; fi
-[[ $out == "wifi: SSH to 100.64.0.9 failed: ssh: fake failure. tunnel down: connman restarted"*"--heal" ]] || die "wifi.sh verdict: $out"
+[[ $out == "wifi: SSH to 192.0.2.100 failed: ssh: fake failure. tunnel down: connman restarted"*"--heal" ]] || die "wifi.sh verdict: $out"
 if out=$(wifi "FAKE_PROBE=active down 900 300" FAKE_TS_RC=1); then die "wifi.sh status passed on a remote failure: $out"; fi
-[[ $out == "wifi: SSH to 100.64.0.9 failed: ssh: fake failure" ]] || die "wifi.sh remote-failure message: $out"
+[[ $out == "wifi: SSH to 192.0.2.100 failed: ssh: fake failure" ]] || die "wifi.sh remote-failure message: $out"
 echo "tailscale doctor test OK"

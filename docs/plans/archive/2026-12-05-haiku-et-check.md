@@ -4,7 +4,7 @@
 
 ## Question
 
-On the asks from the 2026-12-04 evening voice sessions, with `claude-haiku-5-5` as the et-EE brain:
+On the asks from the voice sessions on the evening of 2026-12-04, with `claude-haiku-5-5` as the et-EE brain:
 
 1. Does it handle Estonian well — natural, correct Estonian, and the mis-heard words read as what was meant?
 2. Does it answer search needs from the web results, without ever saying it can't search?

@@ -66,6 +66,14 @@ Map of the docs, plans and archived plans: [docs/README.md](docs/README.md). Met
 [claudeconf/docs/delivery-process.md](https://github.com/KristjanHS/claudeconf/blob/main/docs/delivery-process.md).
 The measurements behind that process are in [claudeconf/docs/measurements](https://github.com/KristjanHS/claudeconf/blob/main/docs/measurements/README.md).
 
+Outcomes, as shares of the commits an agent co-authored, from this repo's git history up to this
+README's last edit (`python3 scripts/outcome_stats.py`; `make check` checks each figure against that history):
+
+| Outcome | Share | Definition |
+|---|---|---|
+| Agent commits later reverted | 0% | non-merge commits with a `Co-Authored-By: Claude` trailer that a later `Revert` commit undoes |
+| Agent commits that fix a review finding | 17% | the same commits whose subject is a `fix:` that names a review |
+
 <!-- agentic-stats:start -->
 | Metric | Value | Definition |
 |---|---|---|

@@ -111,7 +111,7 @@ Probe runs read gitignored `secrets/server/`: in a worktree, `ln -s <main>/secre
 | 4.1 | Apply: set `DefaultThink` per path to the lowest passing level shared by that path's models (a model without a pass is clamped to none by its ceiling). If no path passed, leave `DefaultThink` none and set Status "verdict: keep off". If the follow-up decider has landed, route it through `ThinkingFor(followup)`; if not, add one row to the follow-up-listening plan saying its decider call goes through `ThinkingFor`. Before turning chat on, check `ttr/kgsim.go` + `fork_*.go` stream loops for a first-content deadline shorter than T p90 ÷ R6 tok/s (`grep -n 'time.After\|Timeout' pkg/wirepod/ttr/kgsim.go pkg/wirepod/ttr/fork_*.go`). Proof: `TestForkAIReqThink` (config absent → `DefaultThink`; config high on a model with ceiling none → none; MaxTokens = cap + budget). | `llm/thinking.go`, `ttr/fork_*_test.go` |
 | 4.2 | `make check` green; `scripts/upstream-drift.sh` green. | — |
 | 4.3 | Live e2e: `make daemon-enable` restart, then `scripts/live-check.sh route` PASS. If chat changed, USER asks one en + one et question (volume stays 1, ask first). Falsifier: `journalctl -u wire-pod --since -5min \| grep 'myvector'` shows a non-empty spoken reply, and no reply-cap line with an empty answer. | — |
-| 4.4 | `code-reviewer` subagent over the 1.1–4.1 commit range. Then commit, and archive this plan at ship. | — |
+| 4.4 | `code-reviewer` subagent over the commit range of steps 1.1–4.1. Then commit, and archive this plan at ship. | — |
 
 **Probe cost:**
 - Claude judge: 32 haiku calls (3.1 chat, thinking disabled).

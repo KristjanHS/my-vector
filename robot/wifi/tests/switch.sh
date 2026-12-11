@@ -22,10 +22,10 @@ keep() {
 $(grep '^keep=1;' "$t/script")
 echo \$keep"
 }
-[[ $(keep 100.64.0.9 192.168.1.76) == 0 ]] || die "tailnet ROBOT_IP: address check still runs"
-[[ $(keep 192.168.1.76 192.168.1.76) == 1 ]] || die "ROBOT_IP = wlan0 address: address check skipped"
-[[ $(keep vector.ts.net 192.168.1.76) == 1 ]] || die "non-IPv4 ROBOT_IP: address check skipped"
-[[ $(keep 100.64.0.9 192.168.1.76 1) == 1 ]] || die "roam: address check skipped"
+[[ $(keep 192.0.2.100 192.0.2.76) == 0 ]] || die "tailnet ROBOT_IP: address check still runs"
+[[ $(keep 192.0.2.76 192.0.2.76) == 1 ]] || die "ROBOT_IP = wlan0 address: address check skipped"
+[[ $(keep vector.ts.net 192.0.2.76) == 1 ]] || die "non-IPv4 ROBOT_IP: address check skipped"
+[[ $(keep 192.0.2.100 192.0.2.76 1) == 1 ]] || die "roam: address check skipped"
 
 # reboot: the detached remote reboot parses; the sound lock refuses it (exit 5) before any ssh
 rm -f "$t/script"

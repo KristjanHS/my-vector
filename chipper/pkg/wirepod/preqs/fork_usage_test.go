@@ -61,7 +61,7 @@ func TestForkUsageCountsLoopbackAsTest(t *testing.T) {
 		err    error
 	}{
 		{forkStreamFrom("127.0.0.1"), "what time is it", nil}, // fakebot / live-check, robot's ESN
-		{forkStreamFrom("192.168.1.50"), "what time is it", nil},
+		{forkStreamFrom("192.0.2.50"), "what time is it", nil},
 	})
 	want := []usage.Row{{Day: "2026-11-20", Real: 1, Test: 1, Tailnet: "-"}}
 	if !reflect.DeepEqual(got, want) {
@@ -75,8 +75,8 @@ func TestForkUsageEmptyTranscriptCountsNowhere(t *testing.T) {
 		text   string
 		err    error
 	}{
-		{forkStreamFrom("192.168.1.50"), "  ", nil},
-		{forkStreamFrom("192.168.1.50"), "", errors.New("STT unavailable")},
+		{forkStreamFrom("192.0.2.50"), "  ", nil},
+		{forkStreamFrom("192.0.2.50"), "", errors.New("STT unavailable")},
 	})
 	if len(got) != 0 {
 		t.Errorf("a false wake / STT error was counted: %+v", got)
@@ -104,7 +104,7 @@ func TestForkUsageLedgerFailureOnlyLogs(t *testing.T) {
 	forkUsageLedger = usage.Open(filepath.Join(t.TempDir(), "missing-dir", "usage.tsv"))
 	t.Cleanup(func() { forkUsageLedger = oldL })
 	h := forkUsageCount(func(sr.SpeechRequest) (string, error) { return "hello", nil })
-	if text, err := h(sr.SpeechRequest{Stream: forkStreamFrom("192.168.1.50")}); text != "hello" || err != nil {
+	if text, err := h(sr.SpeechRequest{Stream: forkStreamFrom("192.0.2.50")}); text != "hello" || err != nil {
 		t.Errorf("a ledger write failure changed the request: %q, %v", text, err)
 	}
 }
