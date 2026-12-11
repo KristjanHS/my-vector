@@ -13,7 +13,7 @@ nbad=0; fail() { echo "FAIL settings: $*" >&2; nbad=$((nbad + 1)); } # report ev
 cp "$dir/scripts/lib/settings.sh" "$t/co/scripts/lib/"; cp "$dir/scripts/settings.defaults.env" "$t/co/scripts/"
 export GIT_CEILING_DIRECTORIES=$t; unset MY_VECTOR_OVERLAY_DIR
 ptr=$t/co/scripts/settings.local.env
-printf '# c\nPTR_ONLY=1\nMY_VECTOR_OVERLAY_DIR=%s\nOTHER_PROJECT_OVERLAY_DIR=%s\n' "$t/priv" "$t/alt" >"$ptr" # the pointer + another project's
+printf '# c\nPTR_ONLY=1\nMY_VECTOR_OVERLAY_DIR=%s\nMY_VECTOR_OVERLAY_DIR=%s\nOTHER_PROJECT_OVERLAY_DIR=%s\n' "$t/alt" "$t/priv" "$t/alt" >"$ptr" # last pointer line wins + another project's
 robot() { bash "$t/co/scripts/lib/settings.sh" --dump --no-defaults | sed -n 's/^\(ROBOT_ESN\|ROBOT_IP\|PTR_ONLY\)=//p' | tr '\n' ' '; }
 [[ $(robot) == "0000abcd 10.0.0.3 " ]] || fail "env unset: the pointer file's overlay must load (and the pointer file is no layer), got: $(robot)"
 [[ $(MY_VECTOR_OVERLAY_DIR=$t/alt robot) == "10.0.0.5 " ]] || fail "env set: it must win over the pointer file, got: $(MY_VECTOR_OVERLAY_DIR=$t/alt robot)"
@@ -24,6 +24,13 @@ rc=0; err=$(bash "$t/co/scripts/lib/settings.sh" --dump --no-defaults 2>&1) || r
 printf 'OTHER_PROJECT_OVERLAY_DIR=%s\n' "$t/alt" >"$ptr"
 [[ $(robot) == "" ]] || fail "env unset, pointer file without our key: no overlay, got: $(robot)"
 rm "$ptr"
+# A linked worktree reads the main checkout's pointer file (git-common-dir), never its own gitignored absence.
+if g=$(cd "$t" && git init -q main 2>&1 && mkdir -p main/scripts/lib && cp "$t/co/scripts/lib/settings.sh" main/scripts/lib/ && git -C main add -A &&
+  git -C main -c user.name=t -c user.email=t@invalid commit -qm i 2>&1 && git -C main worktree add -q "$t/wt" 2>&1); then
+  printf 'MY_VECTOR_OVERLAY_DIR=%s\n' "$t/alt" >"$t/main/scripts/settings.local.env"
+  got=$(env -u GIT_CEILING_DIRECTORIES bash "$t/wt/scripts/lib/settings.sh" --dump --no-defaults)
+  [[ $got == ROBOT_IP=10.0.0.5 ]] || fail "worktree: the main checkout's pointer file must resolve the overlay, got: $got"
+else fail "worktree fixture: $g"; fi
 # shellcheck disable=SC2016 # the inner bash expands them
 nl=$(bash -c '. "$0/scripts/lib/settings.sh"; settings_layers --no-defaults' "$t/co")
 [[ -z $nl ]] || fail "neither env nor pointer file: want no layer (no default overlay path), got: $nl"

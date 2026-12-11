@@ -24,7 +24,7 @@ stamp_key() {
   { echo "$1"; go version || echo "no go"; { g++ --version || echo "no g++"; } | head -1; { shellcheck --version || echo "no shellcheck"; } | head -2; "$(command -v staticcheck || echo "$(go env GOPATH)/bin/staticcheck")" -version 2>/dev/null || echo "no staticcheck"; unshare -rn true && echo userns
     for py in "$tts_py" "$stt_py"; do [[ -x $py ]] && "$py" --version && stat -c %Y "${py%/bin/python}"/lib/python*/site-packages || echo "no $py"; done
     echo "${VICTOR_SRC:-}"; git -C "${VICTOR_SRC:-$main/robot/work/wire-os-victor}" rev-parse HEAD || echo "no clone"
-    mapfile -t lay < <(settings_layers --no-defaults); cat "${lay[@]}" || true # live nft -c input; an absent layer is fine
+    mapfile -t lay < <(settings_layers --no-defaults); cat /dev/null "${lay[@]}" || true # live nft -c input; an absent layer is fine, no layer must not read stdin
   } 2>&1 | sha1sum | cut -c1-40
 }
 dir=$repo head=() tmp=()
@@ -59,7 +59,7 @@ if [[ -f $dir/scripts/wire-pod-guard.nft ]] && unshare -rn true 2>/dev/null; the
   echo "nft guard syntax OK (live + public settings)"
   job nft-guard "$dir"/scripts/tests/guard.sh
 elif [[ -f $dir/scripts/wire-pod-guard.nft ]]; then echo "nft guard check skipped: no unprivileged unshare"; fi
-export DOTFILES_DIR=/nonexistent MY_VECTOR_OVERLAY_DIR=/nonexistent # jobs never read this host's settings layers
+export DOTFILES_DIR=/nonexistent MY_VECTOR_OVERLAY_DIR=/nonexistent # jobs never read this host's settings layers (DOTFILES_DIR: older --head loaders read it)
 opt settings "$dir"/scripts/tests/settings.sh
 opt cites "$dir"/scripts/tests/cites.sh "$repo" "${head[@]}" # git reads --head's rev itself: the archive copy is no checkout
 opt cites-rev "$dir"/scripts/tests/cites-rev.sh
