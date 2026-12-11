@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     exclude-paths:
       - .github/workflows/docker-publish.yml # upstream wire-pod's workflow, unedited (scripts/upstream-drift.sh)
 
@@ -11,8 +13,18 @@ updates:
     directory: /tts
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: torch # CUDA-coupled, moves with the GPU stack by hand; CI does not run it
 
   - package-ecosystem: pip
     directory: /et-stt
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    ignore: # CUDA-coupled set that must move together by hand; CI does not run it
+      - dependency-name: ctranslate2
+      - dependency-name: nvidia-cublas-cu12
+      - dependency-name: nvidia-cudnn-cu12

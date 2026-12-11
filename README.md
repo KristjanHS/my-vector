@@ -70,14 +70,14 @@ The measurements behind that process are in [claudeconf/docs/measurements](https
 | Metric | Value | Definition |
 |---|---|---|
 | Tests | +648 over wire-pod | static count: lines matching `^func Test\w*\(` in `*_test.go`; `^\s*(async\s+)?def test_` in `test_*.py`, `*/test_*.py`, `*_test.py` at HEAD, excl. `.claude`; `.each`/parametrized cases count once (delta vs wire-pod) |
-| CI gates | 2 | workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded |
+| CI gates | 4 | workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded |
 | Releases | — | not tracked |
 | ADRs | — | not tracked |
 <!-- agentic-stats:end -->
 
 ## Tests
 
-`make check` runs the upstream-drift guard, shell syntax checks, the fork's Go tests and the host tests for the firmware patches. CI runs `make check` on each push and pull request to main ([check.yml](.github/workflows/check.yml)). The firmware checks that need a wire-os-victor clone skip there, as do the TTS and STT pytest suites, which need their venvs. A second workflow builds the Docker image and signs it with cosign on each push to main.
+`make check` runs the upstream-drift guard, shell syntax checks, the fork's Go tests and the host tests for the firmware patches. CI runs `make check` on each push and pull request to main ([check.yml](.github/workflows/check.yml)). The firmware checks that need a wire-os-victor clone skip there, as do the TTS and STT pytest suites, which need their venvs. wire-pod's own workflow builds the Docker image and signs it with cosign on each push to main.
 
 ## Limitations
 

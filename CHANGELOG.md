@@ -45,8 +45,8 @@ First tagged release. Everything below is in it.
 
 ### Running it
 
-- `setup.sh` sets up wire-pod and, on Debian and Fedora, installs Go when it is missing.
-  `make daemon-enable` runs the server as a systemd unit that builds and runs the pinned commit.
+- wire-pod's `setup.sh` now writes the server certificates to the gitignored `secrets/server/certs/`
+  instead of `./certs`. `make daemon-enable` runs the server as a systemd unit that builds and runs the pinned commit.
 - `make start` starts SearXNG if it is down and restarts the server; `make server-pin` pins the server to
   the committed HEAD.
 - `make ship` checks and ships committed HEAD. It builds and deploys the firmware only when its tree
@@ -61,7 +61,8 @@ First tagged release. Everything below is in it.
 - `make check` runs the drift guard, shell syntax checks, the fork's Go tests, the host tests for the
   firmware patches, and a check that dated doc cites resolve. CI runs it on each push and pull request
   to main.
-- A second workflow builds the Docker image and signs it with cosign on each push to main.
+- The Docker build fetches Go modules one at a time with retries (`docker/go-mod-download.sh`), so a
+  dropped proxy stream no longer fails the build. The build-and-sign workflow itself is wire-pod's.
 
 ### Docs
 

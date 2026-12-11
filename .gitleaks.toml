@@ -1,0 +1,15 @@
+# gitleaks config for CI (.github/workflows/gitleaks.yml) and local runs: the default rules,
+# minus upstream-owned files that carry upstream's own test keys and fixtures.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "upstream wire-pod/vector-cloud test keys and fixtures, not this repo's secrets"
+paths = [
+  '''^setup\.sh$''',
+  '''^chipper/epod/ep\.key$''',
+  '''^chipper/pkg/tokenserver/token\.go$''',
+  '''^chipper/pkg/wirepod/setup/certs\.go$''',
+  '''^chipper/webroot/sessions$''',
+  '''^vector-cloud/internal/testing/s3/s3\.go$''',
+]

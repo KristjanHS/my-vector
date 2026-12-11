@@ -2,8 +2,7 @@ name: gitleaks
 
 # Secret scan on every push and PR: origin is public, so a key that slips past
 # scripts/tests/secrets.sh (which guards only the secrets/ path) still fails here.
-# The action scans the pushed or PR commits (--first-parent, no merges), so the
-# upstream wire-pod history merged in from upstream/main is not rescanned.
+# Pushed upstream commits get scanned too; .gitleaks.toml allowlists upstream's own test keys.
 on:
   push:
   pull_request:
@@ -26,3 +25,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false" # the token is read-only; findings show in the job log and summary
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_VERSION: "8.30.1" # matches the local binary
