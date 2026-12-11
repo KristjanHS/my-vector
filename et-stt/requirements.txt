@@ -6,4 +6,4 @@ nvidia-cudnn-cu12==9.28.0.42
 huggingface_hub==2.4.0
 numpy==2.5.4
 soundfile==0.14.0
-pytest==8.4.1
+pytest==9.2.0
