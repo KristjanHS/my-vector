@@ -1,35 +1,42 @@
 #!/usr/bin/env bash
-# scripts/lib/settings.sh layer precedence (defaults < dotfiles < overlay < robot.env), the overlay dir's resolution (env, else the
-# dotfiles layer's pointer, else none) and robot/env.sh's --no-defaults SETUP.
+# scripts/lib/settings.sh layer precedence (defaults < overlay < robot.env), the overlay dir's resolution (env, else the
+# scripts/settings.local.env pointer file, else none) and robot/env.sh's --no-defaults SETUP.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")/../.." && pwd)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-mkdir -p "$t/dot/shared-settings" "$t/nokey/shared-settings" "$t/priv" "$t/alt"
-printf '# c\nPC_LAN_IP=10.0.0.1\nPC_TAILNET_IP=10.0.0.4\nROBOT_IP=10.0.0.2\n' >"$t/nokey/shared-settings/settings.env"
-{ cat "$t/nokey/shared-settings/settings.env"; echo "MY_VECTOR_OVERLAY_DIR=$t/priv"; echo "OTHER_PROJECT_OVERLAY_DIR=$t/alt"; } >"$t/dot/shared-settings/settings.env" # the pointer + another project's
+mkdir -p "$t/priv" "$t/alt" "$t/co/scripts/lib"
 printf 'ROBOT_IP=10.0.0.5\n' >"$t/alt/settings.env"
-printf 'ROBOT_IP=10.0.0.3\nROBOT_ESN=0000abcd\nROBOT_SERVER=http://localhost:1\n' >"$t/priv/settings.env"
+printf 'PC_LAN_IP=10.0.0.1\nPC_TAILNET_IP=10.0.0.4\nROBOT_IP=10.0.0.3\nROBOT_ESN=0000abcd\nROBOT_SERVER=http://localhost:1\nMY_VECTOR_OVERLAY_DIR=/elsewhere\nOTHER_PROJECT_OVERLAY_DIR=%s\n' "$t/alt" >"$t/priv/settings.env"
 touch "$t/key"; printf 'ROBOT_KEY=%s\n' "$t/key" >"$t/robot.env"
 nbad=0; fail() { echo "FAIL settings: $*" >&2; nbad=$((nbad + 1)); } # report every failing case, exit 1 at the end
-export DOTFILES_DIR=$t/dot; unset MY_VECTOR_OVERLAY_DIR # the overlay via the dotfiles pointer, as on this host
-# Overlay resolution, one case per branch: robot() = the ROBOT_ESN/ROBOT_IP keys --dump --no-defaults resolves.
-robot() { bash "$dir/scripts/lib/settings.sh" --dump --no-defaults | sed -n 's/^\(ROBOT_ESN\|ROBOT_IP\)=//p' | tr '\n' ' '; }
-[[ $(robot) == "0000abcd 10.0.0.3 " ]] || fail "env unset: the dotfiles pointer's overlay must load, got: $(robot)"
-[[ $(MY_VECTOR_OVERLAY_DIR=$t/alt robot) == "10.0.0.5 " ]] || fail "env set: it must win over the dotfiles pointer, got: $(MY_VECTOR_OVERLAY_DIR=$t/alt robot)"
-[[ $(MY_VECTOR_OVERLAY_DIR='' robot) == "10.0.0.2 " ]] || fail "env set empty: no overlay, got: $(MY_VECTOR_OVERLAY_DIR='' robot)"
-[[ $(DOTFILES_DIR=$t/nokey robot) == "10.0.0.2 " ]] || fail "env unset, no pointer: no overlay, got: $(DOTFILES_DIR=$t/nokey robot)"
+# Overlay resolution, one case per branch, in a copied checkout that owns its pointer file (the ceiling keeps git out of a parent repo).
+cp "$dir/scripts/lib/settings.sh" "$t/co/scripts/lib/"; cp "$dir/scripts/settings.defaults.env" "$t/co/scripts/"
+export GIT_CEILING_DIRECTORIES=$t; unset MY_VECTOR_OVERLAY_DIR
+ptr=$t/co/scripts/settings.local.env
+printf '# c\nPTR_ONLY=1\nMY_VECTOR_OVERLAY_DIR=%s\nOTHER_PROJECT_OVERLAY_DIR=%s\n' "$t/priv" "$t/alt" >"$ptr" # the pointer + another project's
+robot() { bash "$t/co/scripts/lib/settings.sh" --dump --no-defaults | sed -n 's/^\(ROBOT_ESN\|ROBOT_IP\|PTR_ONLY\)=//p' | tr '\n' ' '; }
+[[ $(robot) == "0000abcd 10.0.0.3 " ]] || fail "env unset: the pointer file's overlay must load (and the pointer file is no layer), got: $(robot)"
+[[ $(MY_VECTOR_OVERLAY_DIR=$t/alt robot) == "10.0.0.5 " ]] || fail "env set: it must win over the pointer file, got: $(MY_VECTOR_OVERLAY_DIR=$t/alt robot)"
+[[ $(MY_VECTOR_OVERLAY_DIR='' robot) == "" ]] || fail "env set empty: no overlay, got: $(MY_VECTOR_OVERLAY_DIR='' robot)"
+printf 'MY_VECTOR_OVERLAY_DIR=%s\nA=x y\n' "$t/priv" >"$ptr"
+rc=0; err=$(bash "$t/co/scripts/lib/settings.sh" --dump --no-defaults 2>&1) || rc=$?
+[[ $rc == 1 && $err == "settings: $ptr:2: invalid line" ]] || fail "an invalid pointer file must fail the load, got rc=$rc: $err"
+printf 'OTHER_PROJECT_OVERLAY_DIR=%s\n' "$t/alt" >"$ptr"
+[[ $(robot) == "" ]] || fail "env unset, pointer file without our key: no overlay, got: $(robot)"
+rm "$ptr"
 # shellcheck disable=SC2016 # the inner bash expands them
-nl=$(DOTFILES_DIR=/nonexistent bash -c '. "$0/scripts/lib/settings.sh"; settings_layers --no-defaults' "$dir")
-[[ $nl == /nonexistent/shared-settings/settings.env ]] || fail "neither env nor pointer: want the dotfiles layer alone (no default overlay path), got: $nl"
+nl=$(bash -c '. "$0/scripts/lib/settings.sh"; settings_layers --no-defaults' "$t/co")
+[[ -z $nl ]] || fail "neither env nor pointer file: want no layer (no default overlay path), got: $nl"
+export MY_VECTOR_OVERLAY_DIR=$t/priv # every case below: the real checkout's loader, the overlay from the environment
 # shellcheck disable=SC2016 # the inner bash expands them
-got=$(MY_VECTOR_OVERLAY_DIR=$t/alt bash -c '. "$0/scripts/lib/settings.sh"; settings_load --no-defaults; echo "$MY_VECTOR_OVERLAY_DIR"' "$dir")
-[[ $got == "$t/alt" ]] || fail "settings_load let the dotfiles pointer overwrite the caller's MY_VECTOR_OVERLAY_DIR: $got"
+got=$(bash -c '. "$0/scripts/lib/settings.sh"; settings_load --no-defaults; echo "$MY_VECTOR_OVERLAY_DIR"' "$dir")
+[[ $got == "$t/priv" ]] || fail "settings_load let a layer's pointer line overwrite the caller's MY_VECTOR_OVERLAY_DIR: $got"
 dump=$(bash "$dir/scripts/lib/settings.sh" --dump)
 ptr=$(grep -E '^[A-Za-z0-9_]*_OVERLAY_DIR=' <<<"$dump" || true)
 [[ -z $ptr ]] || fail "--dump printed an *_OVERLAY_DIR pointer (a child would see it as env set): $ptr"
 # shellcheck disable=SC2016 # the inner bash expands them
-got=$(env -u OTHER_PROJECT_OVERLAY_DIR bash -c '. "$0/scripts/lib/settings.sh"; settings_load; env | grep -E "^(MY_VECTOR|OTHER_PROJECT)_OVERLAY_DIR=" || true' "$dir")
-[[ -z $got ]] || fail "settings_load exported an *_OVERLAY_DIR pointer: $got"
+got=$(env -u OTHER_PROJECT_OVERLAY_DIR bash -c '. "$0/scripts/lib/settings.sh"; settings_load; env | grep -E "^(MY_VECTOR_OVERLAY_DIR=/elsewhere|OTHER_PROJECT_OVERLAY_DIR=)" || true' "$dir")
+[[ -z $got ]] || fail "settings_load exported a layer's *_OVERLAY_DIR line: $got"
 for want in PC_LAN_IP=10.0.0.1 ROBOT_IP=10.0.0.3 ROBOT_ESN=0000abcd PHONE_TAILNET_IP=192.0.2.53; do
   grep -qx "$want" <<<"$dump" || fail "--dump lacks $want: $dump"
 done
@@ -44,15 +51,15 @@ envsh() { env -u ESN -u SERVER -u ROBOT_TTS_URL -u ROBOT_IP -u MYVECTOR_EPOD_DIR
 [[ $(envsh "$t/robot.env") == "10.0.0.3 0000abcd http://10.0.0.4:8091" ]] || fail "env.sh layering: $(envsh "$t/robot.env" 2>&1)"
 echo ROBOT_IP=10.0.0.9 >>"$t/robot.env"
 [[ $(envsh "$t/robot.env") == "10.0.0.9 "* ]] || fail "robot.env does not override the settings layers"
-export DOTFILES_DIR=/nonexistent MY_VECTOR_OVERLAY_DIR=/nonexistent
+export MY_VECTOR_OVERLAY_DIR=/nonexistent
 printf 'ROBOT_KEY=%s\nROBOT_ESN=0000abcd\nROBOT_SERVER=http://localhost:1\n' "$t/key" >"$t/bare.env" # all but ROBOT_IP
 rc=0; out=$(envsh "$t/bare.env" 2>&1) || rc=$?
 [[ $rc == 2 && $out == SETUP:* ]] || fail "no layers: want SETUP exit 2 (public placeholders must not reach env.sh), got rc=$rc: $out"
 # Parser contract (same as hands-on-llm's reader): a layer is parsed, never executed. One layer per case, alone via --dump.
-mkdir -p "$t/case/shared-settings"; cf=$t/case/shared-settings/settings.env
+mkdir -p "$t/case"; cf=$t/case/settings.env
 load() { # load <file content>: sets rc, out (the dump), err (stderr)
   printf '%s' "$1" >"$cf"
-  rc=0; out=$(DOTFILES_DIR=$t/case bash "$dir/scripts/lib/settings.sh" --dump --no-defaults 2>"$t/err") || rc=$?
+  rc=0; out=$(MY_VECTOR_OVERLAY_DIR=$t/case bash "$dir/scripts/lib/settings.sh" --dump --no-defaults 2>"$t/err") || rc=$?
   err=$(<"$t/err")
 }
 reject() { # reject <file content> <what> [lineno]: non-zero, and stderr is only the invalid-line message (never the value)
@@ -83,13 +90,13 @@ load $'A=1\nA=2\n'
 [[ $rc == 0 && $out == A=2 ]] || fail "last occurrence must win: rc=$rc out=$out"
 load 'A=1'
 [[ $rc == 0 && $out == A=1 ]] || fail "a last line without newline was dropped: rc=$rc out=$out"
-# An invalid later layer exports nothing (no half-loaded environment), and env.sh fails closed on it.
-mkdir -p "$t/okdot/shared-settings"; echo A=new >"$t/okdot/shared-settings/settings.env"; printf 'A=1\nB=x y\n' >"$t/priv/settings.env"
+# An invalid later layer exports nothing, the valid defaults layer before it included, and env.sh fails closed on it.
+printf 'A=1\nB=x y\n' >"$t/priv/settings.env"
 # shellcheck disable=SC2016 # the inner bash expands them
-got=$(DOTFILES_DIR=$t/okdot MY_VECTOR_OVERLAY_DIR=$t/priv bash -c '. "$0/scripts/lib/settings.sh"; A=orig; settings_load --no-defaults; echo "$? $A"' "$dir" 2>/dev/null)
-[[ $got == "1 orig" ]] || fail "an invalid layer half-loaded the environment: want '1 orig', got '$got'"
+got=$(env -u PHONE_TAILNET_IP MY_VECTOR_OVERLAY_DIR="$t/priv" bash -c '. "$0/scripts/lib/settings.sh"; A=orig; settings_load; echo "$? $A ${PHONE_TAILNET_IP-unset}"' "$dir" 2>/dev/null)
+[[ $got == "1 orig unset" ]] || fail "an invalid layer half-loaded the environment: want '1 orig unset', got '$got'"
 printf 'ROBOT_KEY=%s\nROBOT_ESN=0000abcd\nROBOT_SERVER=http://localhost:1\nROBOT_IP=10.0.0.9\n' "$t/key" >"$t/full.env"
-rc=0; out=$(DOTFILES_DIR=$t/okdot MY_VECTOR_OVERLAY_DIR=$t/priv envsh "$t/full.env" 2>&1) || rc=$?
+rc=0; out=$(MY_VECTOR_OVERLAY_DIR=$t/priv envsh "$t/full.env" 2>&1) || rc=$?
 [[ $rc == 2 && $out == "settings: $t/priv/settings.env:2: invalid line" ]] || fail "env.sh must exit 2 on an invalid layer, got rc=$rc: $out"
 ((nbad == 0)) || exit 1
-echo "settings OK: layer precedence, overlay dir resolution (env/pointer/none), robot.env override, env.sh skips public defaults, parser contract (CRLF/BOM/rejects/last-wins/no exec)"
+echo "settings OK: layer precedence, overlay dir resolution (env/pointer file/none), robot.env override, env.sh skips public defaults, parser contract (CRLF/BOM/rejects/last-wins/no exec)"

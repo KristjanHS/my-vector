@@ -1,22 +1,22 @@
 # shellcheck shell=bash
 # settings_load [--no-defaults]: exports the KEY=value layers, later wins: scripts/settings.defaults.env (skipped by --no-defaults)
-# < ${DOTFILES_DIR:-<main>/../dotfiles}/shared-settings/settings.env < <overlay>/settings.env. The overlay dir: MY_VECTOR_OVERLAY_DIR
-# from the environment when set (empty = none), else the last MY_VECTOR_OVERLAY_DIR= line of the dotfiles layer, else no overlay
+# < <overlay>/settings.env. The overlay dir: MY_VECTOR_OVERLAY_DIR from the environment when set (empty = none), else the last
+# MY_VECTOR_OVERLAY_DIR= line of <main>/scripts/settings.local.env (gitignored pointer file, parsed, never a layer), else no overlay
 # (no default path: it works under root load-guard.sh, whose environment lacks the caller's). An absent layer is skipped.
 # Run as `bash scripts/lib/settings.sh --dump [--no-defaults]` to print the resolved keys (no *_OVERLAY_DIR pointer: never exported).
 # The layers are parsed, never sourced (load-guard.sh runs this as root over user-owned files): see settings_parse.
 settings_layers() {
-  local lib main dot ov=
+  local lib main ptr kv ov=
   [[ $# == 0 || $* == --no-defaults ]] || { echo "settings.sh: unknown arg $*" >&2; return 2; }
   lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   main=$(git -C "$lib" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && main=$(dirname "$main") ||
     main=$(cd "$lib/../.." && pwd) # git refused (root on a user-owned repo, no safe.directory): this checkout
   [[ ${1:-} == --no-defaults ]] || echo "$lib/../settings.defaults.env"
-  dot=${DOTFILES_DIR:-$main/../dotfiles}/shared-settings/settings.env
-  echo "$dot"
+  ptr=$main/scripts/settings.local.env
   if [[ -n ${MY_VECTOR_OVERLAY_DIR+set} ]]; then ov=$MY_VECTOR_OVERLAY_DIR
-  elif [[ -f $dot ]]; then # an invalid dotfiles layer means no pointer here; settings_load then fails on that layer itself
-    ov=$(settings_parse "$dot" 2>/dev/null | sed -n 's/^MY_VECTOR_OVERLAY_DIR=//p' | tail -1) || ov=
+  elif [[ -f $ptr ]]; then
+    kv=$(settings_parse "$ptr") || return # an invalid pointer file fails the load: it is no layer, nothing else would report it
+    ov=$(sed -n 's/^MY_VECTOR_OVERLAY_DIR=//p' <<<"$kv" | tail -1)
   fi
   if [[ -n $ov ]]; then echo "$ov/settings.env"; fi
 }
