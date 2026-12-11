@@ -55,8 +55,9 @@ while IFS= read -r -d '' status && IFS= read -r -d '' path; do
   if [[ $status == A ]]; then
     # et-EE.json: upstream's LoadIntents reads intent-data/<lang>.json, so the fork's table must sit there
     # docker/go-mod-download.sh: the dockerfile COPYs it from docker/, next to upstream's entrypoint scripts
-    # .github/workflows/check.yml: the fork's make check CI job; GitHub only reads workflows from .github/workflows/
-    [[ $path == chipper/pkg/myvector/* || $(basename "$path") == fork_*.go || $path == chipper/intent-data/et-EE.json || $path == docker/go-mod-download.sh || $path == .github/workflows/check.yml ]] && continue
+    # .github/workflows/{check,scorecard,gitleaks}.yml + .github/dependabot.yml: the fork's CI jobs and update config; GitHub only reads them from .github/
+    [[ $path == chipper/pkg/myvector/* || $(basename "$path") == fork_*.go || $path == chipper/intent-data/et-EE.json || $path == docker/go-mod-download.sh ||
+      $path == .github/workflows/check.yml || $path == .github/workflows/scorecard.yml || $path == .github/workflows/gitleaks.yml || $path == .github/dependabot.yml ]] && continue
     echo "new fork file inside the upstream tree: $path (move it to chipper/pkg/myvector/ or name it fork_*.go)"
   else
     is_allowed "$path" && continue

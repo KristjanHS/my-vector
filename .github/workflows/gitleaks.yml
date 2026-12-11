@@ -1,0 +1,28 @@
+name: gitleaks
+
+# Secret scan on every push and PR: origin is public, so a key that slips past
+# scripts/tests/secrets.sh (which guards only the secrets/ path) still fails here.
+# The action scans the pushed or PR commits (--first-parent, no merges), so the
+# upstream wire-pod history merged in from upstream/main is not rescanned.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # full history: the action diffs the pushed commit range
+          persist-credentials: false
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false" # the token is read-only; findings show in the job log and summary

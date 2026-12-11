@@ -4,6 +4,7 @@ A Vector robot server that answers in Estonian and English with LLMs.
 
 [![Check](https://github.com/KristjanHS/my-vector/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/KristjanHS/my-vector/actions/workflows/check.yml)
 [![Docker](https://github.com/KristjanHS/my-vector/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/KristjanHS/my-vector/actions/workflows/docker-publish.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/KristjanHS/my-vector/badge)](https://scorecard.dev/viewer/?uri=github.com/KristjanHS/my-vector)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 my-vector is a fork of [wire-pod](https://github.com/kercre123/wire-pod), the open-source server for the Anki [Vector](https://anki.bot/products/vector-robot) robot. It adds LLM answers, PC voices, Estonian speech recognition and a long-term memory.

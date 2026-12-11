@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    exclude-paths:
+      - .github/workflows/docker-publish.yml # upstream wire-pod's workflow, unedited (scripts/upstream-drift.sh)
+
+  - package-ecosystem: pip
+    directory: /tts
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: /et-stt
+    schedule:
+      interval: weekly
