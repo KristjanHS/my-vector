@@ -82,7 +82,7 @@ README's last edit (`python3 scripts/outcome_stats.py`; `make check` checks each
 | gitleaks | [`gitleaks.yml`](.github/workflows/gitleaks.yml) | pull_request, push |
 | Scorecard supply-chain security | [`scorecard.yml`](.github/workflows/scorecard.yml) | push |
 
-CI gates: workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded.
+CI gates: workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded; one that runs only on push checks a change after it is pushed and cannot block it.
 <!-- agentic-stats:end -->
 
 ## Tests
