@@ -75,12 +75,14 @@ README's last edit (`python3 scripts/outcome_stats.py`; `make check` checks each
 | Agent commits that fix a review finding | 17% | the same commits whose subject is a `fix:` that names a review |
 
 <!-- agentic-stats:start -->
-| Metric | Value | Definition |
+| CI gate | Workflow | Runs on |
 |---|---|---|
-| Tests | +648 over wire-pod | static count: lines matching `^func Test\w*\(` in `*_test.go`; `^\s*(async\s+)?def test_` in `test_*.py`, `*/test_*.py`, `*_test.py` at HEAD, excl. `.claude`; `.each`/parametrized cases count once (delta vs wire-pod) |
-| CI gates | 4 | workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded |
-| Releases | 1 | git tags matching `v*` |
-| ADRs | — | not tracked |
+| Check | [`check.yml`](.github/workflows/check.yml) | pull_request, push |
+| Docker | [`docker-publish.yml`](.github/workflows/docker-publish.yml) | pull_request, push |
+| gitleaks | [`gitleaks.yml`](.github/workflows/gitleaks.yml) | pull_request, push |
+| Scorecard supply-chain security | [`scorecard.yml`](.github/workflows/scorecard.yml) | push |
+
+CI gates: workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded.
 <!-- agentic-stats:end -->
 
 ## Tests
