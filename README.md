@@ -79,7 +79,7 @@ README's last edit (`python3 scripts/outcome_stats.py`; `make check` checks each
 |---|---|---|
 | Tests | +648 over wire-pod | static count: lines matching `^func Test\w*\(` in `*_test.go`; `^\s*(async\s+)?def test_` in `test_*.py`, `*/test_*.py`, `*_test.py` at HEAD, excl. `.claude`; `.each`/parametrized cases count once (delta vs wire-pod) |
 | CI gates | 4 | workflows triggered on push / pull_request / merge_group; schedule- or dispatch-only ops jobs excluded |
-| Releases | — | not tracked |
+| Releases | 1 | git tags matching `v*` |
 | ADRs | — | not tracked |
 <!-- agentic-stats:end -->
 
