@@ -1,5 +1,6 @@
 version: 2
 updates:
+  # Majors are upgraded by hand; minor + patch bumps arrive as one grouped PR per directory.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -8,6 +9,12 @@ updates:
       default-days: 7
     exclude-paths:
       - .github/workflows/docker-publish.yml # upstream wire-pod's workflow, unedited (scripts/upstream-drift.sh)
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: pip
     directory: /tts
@@ -15,8 +22,13 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     ignore:
       - dependency-name: torch # CUDA-coupled, moves with the GPU stack by hand; CI does not run it
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: pip
     directory: /et-stt
@@ -24,7 +36,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    ignore: # CUDA-coupled set that must move together by hand; CI does not run it
-      - dependency-name: ctranslate2
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: ctranslate2 # CUDA-coupled set (to cudnn) moves together by hand; CI does not run it
       - dependency-name: nvidia-cublas-cu12
       - dependency-name: nvidia-cudnn-cu12
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
