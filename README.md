@@ -9,9 +9,9 @@ A Vector robot server that answers in Estonian and English with LLMs.
 
 my-vector is a fork of [wire-pod](https://github.com/kercre123/wire-pod), the open-source server for the Anki [Vector](https://anki.bot/products/vector-robot) robot. It adds LLM answers, PC voices, Estonian speech recognition and a long-term memory.
 
-<img src="docs/images/vector.jpg" alt="Anki Vector robot on its charger, with its light cube" width="420">
+<img src="docs/images/vector.jpg" alt="Vector robot on its charger; its face screen shows an answer in Estonian: Jah, sul on õigus, &quot;semikondaktor&quot; on õige termin." width="360">
 
-<sub>Photo: [Ian Hughes](https://www.flickr.com/photos/epredator/45201795721/), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), resized.</sub>
+<sub>With captions on, Vector shows its answer on the face screen while it speaks, here in Estonian.</sub>
 
 ## Quick start
 
