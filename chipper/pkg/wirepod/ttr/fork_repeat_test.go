@@ -80,7 +80,9 @@ func TestForkRepeatSpoken(t *testing.T) {
 		"Vaatan. {{getImage||front}} Näen tassi.\n{{playAnimation||happy}}  Jah": "Vaatan. Näen tassi.\n Jah",
 	} {
 		vars.RememberedChats = nil
+		// q is remembered before every reply: the turn after any of them has a question to filter
 		PlaceChat(vars.RememberedChat{ESN: "e2", Chats: []openai.ChatCompletionMessage{
+			{Role: openai.ChatMessageRoleUser, Content: "tere"}, {Role: openai.ChatMessageRoleAssistant, Content: q},
 			{Role: openai.ChatMessageRoleUser, Content: "räägi"}, {Role: openai.ChatMessageRoleAssistant, Content: reply}}})
 		forkCannedSet("e2", "korda", lang.Estonian, prompt.OllamaEt)
 		cs, ok := forkCannedStreamFor(openai.ChatCompletionRequest{Messages: []openai.ChatCompletionMessage{{Content: "korda"}}}, "e2")
@@ -93,10 +95,10 @@ func TestForkRepeatSpoken(t *testing.T) {
 		if cs.text != want {
 			t.Errorf("%q repeated: canned text %q, want %q", reply, cs.text, want)
 		}
-	}
-	full := q
-	if !forkRepeatFilter("e2").drop(q, "", nil, &full) {
-		t.Error("the turn after a repeat lost its G2 filter")
+		full := q
+		if !forkRepeatFilter("e2").drop(q, "", nil, &full) {
+			t.Errorf("%q repeated: the turn after it lost its G2 filter", reply)
+		}
 	}
 	if got := forkLastSentences("Siin:\n1. Tee.\n2. Söö.", 2); got != "Siin:\nTee. Söö." {
 		t.Errorf("forkLastSentences list = %q, want %q", got, "Siin:\nTee. Söö.")
