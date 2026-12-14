@@ -31,8 +31,7 @@ make server-pin              # once: pins + restarts wire-pod on HEAD so it runs
 journalctl -u wire-pod -f    # optional, second terminal: watch requests ("Using <model>", "LLM returned no response")
 ```
 
-Keys live in `~/.config/my-vector/keys.env` (outside the repo, chmod 600). `ANTHROPIC_API_KEY` is already in it
-(copied from crash-dash's workspace key). Add other keys as you reach their step:
+Keys live in `~/.config/my-vector/keys.env` (outside the repo, chmod 600). Add each key as you reach its step:
 
 ```bash
 echo 'OPENAI_API_KEY=sk-...' >> ~/.config/my-vector/keys.env
@@ -111,9 +110,9 @@ Notes:
 wire-pod reaches Claude through Anthropic's OpenAI-compatible endpoint. Two things make it work here:
 
 - **The fork fix.** wire-pod always sent `top_p: 1`, and Claude rejects it
-  (`400 "top_p is deprecated for this model"`). `chipper/pkg/wirepod/ttr/fork_llm.go` drops it for
+  (`400 "top_p is deprecated for this model"`). `chipper/pkg/myvector/llm/sampling.go` drops it for
   `claude*` models. Run `make server-pin` once (step 0) so the server picks it up.
-- **The key must be workspace-scoped** (same rule as crash-dash). An org-level key fails every call.
+- **`ANTHROPIC_API_KEY` must be workspace-scoped.** An org-level key fails every call.
 
 ```bash
 scripts/llm.sh use claude                   # claude-haiku-5-5, cheapest; expect ~0.6 s to first words
@@ -121,12 +120,12 @@ scripts/llm.sh use claude --commands --intentgraph --remember   # then the step-
 ```
 
 - **Thinking:** claude-haiku-5-5 thinks by default inside `max_completion_tokens` (keep `prompt.ReplyCap` ≥1024);
-  `reasoning_effort` does not disable it, body `"thinking":{"type":"disabled"}` does (`robot/work/live-check/claude_think.py`).
+  `reasoning_effort` does not disable it, body `"thinking":{"type":"disabled"}` does.
 - Larger model later: `scripts/llm.sh models claude`, then e.g. `scripts/llm.sh use claude claude-sonnet-5-5`.
 - Spend: check usage in the Anthropic Console (the workspace that owns the key). A spoken answer is a
   few hundred tokens, so the credit lasts a long time on Haiku.
-- **Key exposure:** wire-pod stores the key in plain text and serves it, with no login, at
-  `:80` and `:8080` (`/api/get_kg_api`); `scripts/wire-pod-guard.nft` limits both to this PC, Vector and the phone over Tailscale, only
+- **Key exposure:** wire-pod stores the key in plain text. Its web API (`:80` and `:8080`) needs a login and returns
+  the key masked; `scripts/wire-pod-guard.nft` also limits both ports to this PC, Vector and the phone over Tailscale, only
   while wire-pod runs as the service (`make daemon-enable`). Keep a workspace spend limit. `use ollama` overwrites the key; `off` doesn't.
 
 ## 4. OpenAI

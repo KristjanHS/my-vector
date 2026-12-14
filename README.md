@@ -15,7 +15,7 @@ my-vector is a fork of [wire-pod](https://github.com/kercre123/wire-pod), the op
 
 ## Quick start
 
-Prerequisites: Linux or WSL2 with systemd, Go 1.22 (on Debian and Fedora `setup.sh` installs it to `/usr/local/go` when missing), an NVIDIA GPU, [Ollama](https://ollama.com), and a robot already set up on wire-pod ([docs/upstream.md](docs/upstream.md)).
+Prerequisites: Linux or WSL2 with systemd, Go 1.22 (on Debian and Fedora `setup.sh` installs it to `/usr/local/go` when missing), an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com), and a robot already set up on wire-pod ([docs/upstream.md](docs/upstream.md)), unlocked and running the patched WireOS ([Limitations](#limitations)).
 
 When `setup.sh` asks for a speech-to-text service, keep the default (VOSK). `make daemon-enable` needs the Vosk library it installs.
 
@@ -44,15 +44,15 @@ make daemon-enable
 
 The robot sends each voice request to chipper, wire-pod's Go server. chipper hands speech to the STT service (`et-stt/`, port 8092), sends the text to the LLM, and speaks the answer through the TTS service (`tts/`, port 8091).
 
-The main design decision is where the fork ends. New code lives in `chipper/pkg/myvector` (32 packages) and reaches into upstream packages through added `fork_*.go` files. Only 15 upstream wire-pod files under `chipper/` and `vector-cloud/` are edited, and `make check` fails when an edit lands outside the list in `scripts/upstream-drift.sh`. That keeps merges from wire-pod small. Components and data flow: [docs/architecture.md](docs/architecture.md).
+The main design decision is where the fork ends. New code lives in `chipper/pkg/myvector` (36 packages) and reaches into upstream packages through added `fork_*.go` files. Only 15 upstream wire-pod files under `chipper/` and `vector-cloud/` are edited, and `make check` fails when an edit lands outside the list in `scripts/upstream-drift.sh`. That keeps merges from wire-pod small. Components and data flow: [docs/architecture.md](docs/architecture.md).
 
 ## How it was built
 
-**What agents wrote.** I built my-vector with coding agents. Every change starts as a written plan and is built in small committed stages with tests; the plans made long work resumable from one session to the next. What the agents got wrong was mostly settling too early. One blamed an animation crash on memory corruption and archived the hunt as "no repro"; when the crash came back, a re-read of the call site found a soft-float library calling a hard-float libc function with no bridge.
+**What agents wrote.** I built my-vector with coding agents. Every change starts as a written plan and is built in small committed stages with tests; the plans made long work resumable from one session to the next. What the agents got wrong was mostly settling too early. One blamed an animation crash on memory corruption and archived the hunt as "no repro"; when the crash came back, a re-read of the call site found the real cause: the audio library passed a number in one processor register and the system library read it from another.
 
-**What a human verified.** Each plan carries my rulings (`docs/plans/archive/`). Another agent picked a news-answer opener because it won the replay, accepting that it credited items to the wrong outlet; I rejected it and asked for new arms. And a one-language helper for the camera model would have stayed beside the general setting if I had not ruled it deleted. Behaviour on the robot itself is checked by hand (the live checks still owed are in [docs/backlog.md](docs/backlog.md)), and I run the suites CI skips on my own machine.
+**What a human verified.** Each plan carries my rulings (`docs/plans/archive/`). Another agent picked a news-answer opener because it won the replay, accepting that it credited items to the wrong outlet; I rejected it and had new variants tested. And a one-language helper for the camera model would have stayed beside the general setting if I had not ruled it deleted. Behaviour on the robot itself is checked by hand (the live checks still owed are in [docs/backlog.md](docs/backlog.md)), and I run the suites CI skips on my own machine.
 
-**How it is checked.** `make check` runs locally and in CI on each push and pull request to main ([Tests](#tests)). A separate reviewer agent reads each finished stage range cold before the plan is archived; it caught what green stage tests could not: a memory fact I had removed on the settings page could still reach the model during the nightly pass. A hook runs gofmt on each Go file an agent edits (`.claude/hooks/gofmt-edited.sh`).
+**How it is checked.** `make check` runs locally and in CI ([Tests](#tests)). A separate reviewer agent reads each finished range of stages with no prior context before the plan is archived. It caught what the passing stage tests could not: a memory fact I had removed on the settings page could still reach the model during the nightly pass. A hook runs gofmt on each Go file an agent edits (`.claude/hooks/gofmt-edited.sh`).
 
 - [Hard debugging: the crash the agent blamed on memory corruption](docs/how-it-was-built.md#hard-debugging-the-crash-the-agent-blamed-on-memory-corruption)
 - [Design rejected: the agent's winning opener credited the wrong source](docs/how-it-was-built.md#design-rejected-the-agents-winning-opener-credited-the-wrong-source)
@@ -87,7 +87,7 @@ CI gates: workflows triggered on push / pull_request / merge_group; schedule- or
 
 ## Tests
 
-`make check` runs the upstream-drift guard, shell syntax checks, the fork's Go tests and the host tests for the firmware patches. CI runs `make check` on each push and pull request to main ([check.yml](.github/workflows/check.yml)). The firmware checks that need a wire-os-victor clone skip there, as do the TTS and STT pytest suites, which need their venvs. wire-pod's own workflow builds the Docker image and signs it with cosign on each push to main.
+`make check` runs the upstream-drift guard, shell syntax checks, the fork's Go tests and the host tests for the firmware patches. CI runs `make check` on each push and pull request to main ([check.yml](.github/workflows/check.yml)). The firmware checks that need a wire-os-victor clone skip there, as do the TTS and STT pytest suites, which need their venvs. On a fresh clone, first run `git remote add upstream https://github.com/kercre123/wire-pod.git && git fetch upstream main`: the drift guard compares against it. wire-pod's own workflow builds the Docker image and signs it with cosign on each push to main.
 
 ## Limitations
 

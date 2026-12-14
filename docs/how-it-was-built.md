@@ -1,5 +1,9 @@
 # How it was built
 
+Five worked trails, each from the plan through the commits to the review. A *ruling* is a decision of mine written
+into the plan. A *red demo* breaks the guarded line on purpose to show that its test fails. A separate reviewer
+agent reads each finished range of stages. The method is written up in [claudeconf](https://github.com/KristjanHS/claudeconf).
+
 ## Hard debugging: the crash the agent blamed on memory corruption
 
 Plan: vic-anim SeAssert hunt ·
@@ -15,18 +19,17 @@ After a firmware ship, the robot's animation process (`vic-anim`) died about 13 
 after a restart on an assert inside a closed-source audio library (`se_lib/nrgainv.c:191`), then recovered. I could
 have let the smoke test tolerate that one signature; I chose to dig. The agent read the disassembly and the
 minidumps and concluded that with a valid gain table and a valid floor the assert could not fire. So either the
-table, which sits in writable `.data`, was overwritten at runtime, or a VFP register was corrupted. It wrote a gdb
-capture plan around those two branches, with a stopping rule of "stop at the first hit". Ten gdb rounds and five
-plain restarts never reproduced the crash, so the plan was archived as "no repro".
+table, which sits in writable `.data`, was overwritten at runtime, or a floating-point (VFP) register was corrupted.
+It wrote a gdb capture plan around those two branches. Ten gdb rounds and five plain restarts never reproduced the
+crash, so the plan was archived as "no repro".
 
 ### What was wrong
 
-Both branches. When the crash came back, the agent re-read the call site. The library is built
-for the soft-float ABI but called the hard-float libc `__isinff` with no bridge between the two. Soft-float passes
-the argument in a core register (`r0`); libc reads a VFP register (`s0`), which held the numerator instead of the
-ratio. So the infinity check missed `+inf`, the lookup ran past the 18-entry table into relocated pointers, and the
-NaN gain tripped the assert. The agent reopened the plan, struck its own hypothesis and the two capture branches,
-and wrote the root cause in their place
+Both branches. When the crash came back, the agent re-read the call site. The library is built for
+the soft-float calling convention (ABI) but called the hard-float libc function `__isinff` with no bridge between
+the two. Soft-float passes the argument in a core register (`r0`). Hard-float libc reads a VFP register (`s0`), which
+held the numerator instead of the ratio. So the infinity check missed `+inf`, the lookup ran past the 18-entry table
+into relocated pointers, and the NaN gain tripped the assert. The agent reopened the plan and replaced its own hypothesis with the root cause
 ([323f20b](https://github.com/KristjanHS/my-vector/commit/323f20b)):
 
 ```diff
@@ -36,37 +39,20 @@ and wrote the root cause in their place
 +  relocated pointers (NaN) → NaN result. Bin index 0 (11-05, 19:20) and 3 (11:54).
 ```
 
-```diff
--   - table ≠ file values → **runtime memory corruption** of `.data` → find the writer (watchpoint on the table
--     with the same gdb tooling).
--   - table intact but floor/d8 out of range or NaN → **register/VFP-state corruption**, or the caller passing an
--     unchecked floor (re-read the caller).
-```
-
-```diff
-+`libsignalessence_softfp.a(nrgainv.o)` is soft-float ABI and calls hard-float libc `__isinff` unbridged (no
-+`__se_isinff` in `math_abi_bridge.o`), so it tests the numerator; ratio +inf (bin den = 0) overruns the table.
-```
-
 The dumps had no VFP registers, so this was still an inference. A small on-robot repro settled it: built against
 the unpatched library it crashed on a `+inf` ratio, and with the fix it returned normally.
 
 ### What I decided
 
-The fix was my call, not the agent's. Instead of wrapping the function at link time, I chose to
+The fix was my call. Instead of wrapping the function at link time, I chose to
 rename the symbol inside the vendored archive and add a matching wrapper with the right calling convention. While
-checking, the agent found a second object in the same library calling `sin` the same broken way; I ruled it gets
-the same treatment. I also moved the ship gate from the linked binary to the archive, because a linked binary
-keeps an undefined `sin` reference whenever anything calls libm's `sin`, the new wrapper included. The firmware
+checking, the agent found a second object in the same library calling `sin` the same broken way, and I ruled that it
+gets the same treatment. I also moved the ship gate from the linked binary to the archive: a linked binary keeps an
+undefined `sin` reference whenever anything calls libm's `sin`, the new wrapper included. The firmware
 patch adds the two wrappers to the library's bridge file
 ([97812eb](https://github.com/KristjanHS/my-vector/commit/97812eb), `robot/firmware/0012-se-isinff-bridge.patch`):
 
 ```diff
-+@@ -22,3 +22,8 @@ double __attribute__((pcs("aapcs"))) __log10_finite(double x)           { return
-+ double __attribute__((pcs("aapcs"))) __log_finite(double x)             { return log(x); }
-+ double __attribute__((pcs("aapcs"))) __atan2_finite(double y, double x) { return atan2(y, x); }
-+ double __attribute__((pcs("aapcs"))) __fmod_finite(double x, double y)  { return fmod(x, y); }
-++
 ++// my-vector: the two libm calls se_lib made without a bridge (objcopy --redefine-sym in the archive).
 ++// nrgainv.o's isinf test on the gain-table ratio; glibc __isinff reads s0, so +inf ran off the table (nrgainv.c:191).
 ++int __attribute__((pcs("aapcs"))) __se_isinff(float x)              { return isinf(x) ? (x > 0 ? 1 : -1) : 0; }
@@ -83,24 +69,11 @@ __isinff`, `policy_actions.o: sin`) and green with the patch
 ([63bc3aa](https://github.com/KristjanHS/my-vector/commit/63bc3aa), `robot/firmware/check-static.sh`):
 
 ```diff
-@@ -113,16 +113,33 @@ echo "src markers OK ($n)"
- 
- # S6: the soft-float se_lib archive calls hard-float libm only through math_abi_bridge.o's pcs("aapcs") wrappers
- # (a direct call passes floats in core registers; libm reads VFP ones: the vic-anim nrgainv.c:191 SeAssert).
-+# Float functions = the SDK's libm exports + libc's float classifiers (glibc keeps __isinff & co. in libc).
-+# Flagged: an undefined ref (U or w) to one of them, outside the bridge, that no archive member defines itself.
- se_a=3rd/signalEssence/v009/vicos-highres/platform/anki_victor_example/build/libsignalessence_softfp.a
--math_re='(a?sin|a?cos|a?tan|atan2|sinh|cosh|tanh|sincos|exp|exp2|expm1|log|log2|log10|log1p|pow|sqrt|cbrt|hypot|ceil|floor|round|lround|trunc|rint|lrint|fmod|fabs|ldexp|frexp|modf|__isinf|__isnan|__finite|__fpclassify|__signbit)f?'
-```
-
-```diff
 +  float_fns=$({ dyn "$sysroot/libm.so.6"
 +    dyn "$sysroot/libc.so.6" | grep -E '^(__)?(isinf|isnan|finite|frexp|ldexp|modf|scalbn|copysign|signbit|fpclassify)[fl]?$' || true
 +  } | sort -u)
 +  grep -qx sin <<<"$float_fns" && grep -qx __isinff <<<"$float_fns" || die "S6: cannot read the SDK libm/libc exports (the check would pass vacuously)"
 ```
-
-The same commit trimmed the plan to its rulings and archived it.
 
 ## Design rejected: the agent's winning opener credited the wrong source
 
@@ -117,8 +90,7 @@ with fresh results in its prompt. The agent's fix was to prefill the first words
 compared a source-naming opener (`<first host> andmetel`, "according to (source)") with a generic one
 ("Otsingu järgi", "according to the search"), eight runs each. By the decision rule set for that replay, the
 source arm won: no refusals and no markdown lists. The agent noted one known cost and moved on to building it: on
-a question whose answer drew on several outlets, the replies credited items from other outlets to the
-first one.
+a question whose answer drew on several outlets, the replies credited items from other outlets to the first one.
 
 ### What I decided
 
@@ -129,12 +101,12 @@ refusals. Before anything was built, I asked for a second replay with two new ar
 ranked by wrong credit plus made-up facts first, then by lists. Wrong credit and made-up facts were judged by hand
 against the search results; each cell counts replies out of eight (from the plan):
 
-| arm | strict | lists | wrong credit | made-up | wc+mf | names source |
+| arm | refusals (strict) | lists | wrong credit | made-up | wrong credit + made-up | names source |
 |---|---|---|---|---|---|---|
 | source | 0 | 0 | 5 | 2 | 7 | 8 |
 | generic "Otsingu järgi" | 0 | 6 | 1 | 2 | 3 | 5 |
-| allsrc "ERRi, Reutersi ja Äripäeva andmetel" | 0 | 1 | 1 | 3 | 4 | 8 |
-| sentgen "Värskete uudiste järgi" | 0 | 0 | 0 | 2 | 2 | 0 |
+| all sources "ERRi, Reutersi ja Äripäeva andmetel" | 0 | 1 | 1 | 3 | 4 | 8 |
+| sentence-shaped "Värskete uudiste järgi" | 0 | 0 | 0 | 2 | 2 | 0 |
 
 The sentence-shaped opener won: 2, against 3 for the generic and 4 for all sources. The agent flagged that the
 margin is fragile (one hand call flips it) and that this opener never names a source. Crediting every source needs
@@ -146,31 +118,19 @@ shipped ([0c5b2d0](https://github.com/KristjanHS/my-vector/commit/0c5b2d0),
 ```diff
 +// forkNewsOpener is the OllamaEt reply's prefilled opener on a news ask with web results (search-news-quality Q9/Q10).
 +const forkNewsOpener = "Värskete uudiste järgi"
-+
-+// forkPrefill holds esn's opener for its ask, set by forkAIReq after the search and taken by forkLLMStream.
-+var forkPrefill sync.Map // esn -> forkCannedReply{ask, opener}
-+
-+// forkPrefillSet gives an OllamaEt news ask with a web block (not Unavailable) its opener; any other ask clears esn's.
-+func forkPrefillSet(esn, last, l, brain, block string, prev []string) {
-+	if brain == prompt.OllamaEt && block != "" && block != search.Unavailable(l) && search.NewsAsk(last, prev, l) {
-+		forkPrefill.Store(esn, forkCannedReply{last, forkNewsOpener})
-+		return
-+	}
-+	forkPrefill.Delete(esn)
-+}
 ```
 
 ### Review fixes
 
 The first review
-([79ce09b](https://github.com/KristjanHS/my-vector/commit/79ce09b)) found that the search benchmark's query-rewrite arms
-(a separate measurement in 0c5b2d0, not the opener replay arms above) skipped the relevance gate production runs, so they scored results the robot would have thrown away; the arms now
-score what the gate keeps. The second review
+([79ce09b](https://github.com/KristjanHS/my-vector/commit/79ce09b)) was about a separate search benchmark, also in
+0c5b2d0. Its query-rewrite arms skipped the relevance gate that production runs, so they scored results the robot would
+have thrown away. The arms now score what the gate keeps. The second review
 ([ba580f9](https://github.com/KristjanHS/my-vector/commit/ba580f9)), after news asks got a longer search deadline
 and a keyword fallback, fixed a data race in a test, restored the check that every news query carries the topic,
 and pinned the news provider to a single call in the fallback test. It also found a gap in the opener itself: when
-the news provider is late and only undated fallback hits arrive, the reply still opens with "according to the latest news". That went to the
-backlog as an open item rather than into a quick patch, and the plan was archived in the same commit.
+the news provider is late and only undated fallback hits arrive, the reply still opens with "according to the latest
+news". That went to the [backlog](backlog.md) as an open item.
 
 ## Agent bug caught: a removed memory fact could still reach the model
 
@@ -186,8 +146,8 @@ Archived: [28f8211](https://github.com/KristjanHS/my-vector/commit/28f8211)
 
 The robot got a long-term memory. Chat turns are captured as they happen; a nightly pass
 pulls candidate facts out of finished sessions, merges them with the facts it already holds, rebuilds a short
-profile, and runs a guard: ten fixed questions answered before and after the merge, and if an answer is lost the
-pass reverts. A Memory card on the settings page lists the facts and lets me remove one. The agent built this in
+profile, and runs a guard. The guard asks ten fixed questions before and after the merge, and if an answer is lost
+the pass reverts. A Memory card on the settings page lists the facts and lets me remove one. The agent built this in
 stages, each with its own tests, and every stage was green.
 
 ### What was wrong
@@ -257,7 +217,7 @@ before anything reverts. The same commit stopped a failed model call from counti
 ```
 
 Each fix commit lists its red demos: the guarding line mutated, the test failing with the message it prints, the
-line restored. The plan was archived with the next batch of work.
+line restored.
 
 ## Agent debt deleted: the one-off vision helper the setting replaced
 
@@ -271,9 +231,9 @@ Archived: [7829a54](https://github.com/KristjanHS/my-vector/commit/7829a54)
 
 When Estonian mode arrived, a photo question asked in Estonian needed a different local
 model than the Estonian chat model. The agent solved it with a small helper, `llm.VisionModel`, that returned a
-model name for that one case, plus model swapping and unloading inline in the camera request. It worked, and it
-was the kind of code that stays forever: a special case keyed on one language, returning a bare string where every
-other path resolved a full target (provider, address, model).
+model name for that one case, plus model swapping and unloading inline in the camera request. It worked, but it was
+a special case keyed on one language, and it returned a bare string where every other path resolved a full target
+(provider, address, model).
 
 ### What I decided
 
@@ -328,26 +288,6 @@ the brain target that was already resolved, so one read decides both, and falls 
 +	}
 ```
 
-```diff
--// forkResolveVision is llm.ResolveVision; while any robot listens l's brain is listen.Model on Ollama, as in
--// forkResolve (a copied profile map: the saved one is untouched).
--func forkResolveVision(c llm.Config, l string, kg llm.KG) (llm.Target, bool) {
--	if forkListening.Any(time.Now()) {
--		ps := map[string]llm.Profile{l: {Provider: llm.Ollama, Model: listen.Model}}
--		for k, p := range c.Profiles {
--			if k != l {
--				ps[k] = p
--			}
-+// forkVision is llm.ResolveVision on the already-resolved brain t (one listening read decides both): et-EE on Ollama
-+// keeps t's base and takes the vision model; false = no vision target (a copied profile map: the saved one is untouched).
-+func forkVision(c llm.Config, l string, kg llm.KG, t llm.Target) (llm.Target, bool) {
-+	if !t.Ollama() || l != lang.Estonian {
-+		return t, true
-+	}
-```
-
-The rest of the plan (the setting itself, a local vision benchmark, the settings page) built on that target.
-
 ## Upstream merge: wire-pod's new token field left Ollama replies uncapped
 
 Upstream: [wire-pod #521](https://github.com/kercre123/wire-pod/pull/521), merge
@@ -360,7 +300,7 @@ Archived: [424800e](https://github.com/KristjanHS/my-vector/commit/424800e)
 
 ### What came upstream
 
-Later, wire-pod merged #521 from Tomas Kafka. Both of its LLM requests, the spoken answer built in
+wire-pod merged #521 from Tomas Kafka. Both of its LLM requests, the spoken answer built in
 `CreateAIReq` and the camera question in `DoGetImage`, moved their 2048-token cap from `MaxTokens` to
 `MaxCompletionTokens`: GPT-5 era models reject `max_tokens`, and go-openai refuses to send it at all for `gpt-5`,
 `o1`, `o3` and `o4` model names
@@ -384,7 +324,7 @@ two upstream lines unchanged and sets its own cap afterwards, in `forkAIReq` and
 The prompt-templates plan gave each brain its own reply cap. Stage 1 set it on the field upstream had just chosen,
 `r.MaxCompletionTokens = prompt.ReplyCap(brain)`: 400 tokens for Claude, 300 for Ollama
 ([d8d5741](https://github.com/KristjanHS/my-vector/commit/d8d5741)). The unit tests read the same field back, so
-they passed. Stage 4's end-to-end check did not: a "2000-word dragon story" asked on Ollama ran about 400 words and
+they passed. Stage 4's end-to-end check failed: a "2000-word dragon story" asked on Ollama ran about 400 words and
 ended on its own instead of being cut. A direct probe of Ollama 0.40.14's `/v1/chat/completions`, a 500-word story
 ask with a cap of 40, showed why (from the commit message):
 
@@ -433,20 +373,11 @@ The review of the stage range found two more requests built the same way: the Te
 ```
 
 `TestLLMTestHandler` reads the body the fake server received: `max_tokens` only for Ollama, `max_completion_tokens`
-only for Claude. Its red demos, the Ollama swap removed and a Claude ping with `MaxTokens`, failed with "want
-max_tokens only" and "want max_completion_tokens only". The Claude side kept upstream's field, with one more
-adjustment in a later commit: Claude thinks inside `max_completion_tokens`, so a 32-token Test ping could come back
-empty, and the cap went to 256 ([88dc9e5](https://github.com/KristjanHS/my-vector/commit/88dc9e5)).
+only for Claude. A later commit adjusted the Claude side once more: Claude thinks inside `max_completion_tokens`, so a
+32-token Test ping could come back empty, and the cap went to 256 ([88dc9e5](https://github.com/KristjanHS/my-vector/commit/88dc9e5)).
 
 ### Verification
 
 `make check` runs the guarding tests on every change: `TestForkPromptReplyCap`,
 `TestForkPromptReplyCapLongAsk` and `TestForkPromptReplyCapProfile` (`go test -run Fork ./pkg/wirepod/ttr/`) and
-`TestLLMTestHandler` (`go test ./pkg/myvector/...`). Upstream's two `MaxCompletionTokens: 2048` lines are still
-untouched in `kgsim.go` and `kgsim_cmds.go`, so a later wire-pod change to them meets no fork edit on those lines;
-`forkAIReq` and `forkCameraReq` set the fork's cap after upstream has built the request.
-
----
-
-The working method behind these trails (plans with rulings, a fresh reviewer agent after each change, red demos
-before a test counts) is written up in [claudeconf](https://github.com/KristjanHS/claudeconf).
+`TestLLMTestHandler` (`go test ./pkg/myvector/...`).
