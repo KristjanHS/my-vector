@@ -1,8 +1,8 @@
 # Trying LLM options for Vector, one by one
 
 Goal: let Vector answer free-form questions with an LLM, comparing the community options found on
-2026-11-05. Each step below is self-contained and reversible; do them in order (cheapest first) and
-fill in the results table as you go.
+2026-11-05. Each step below is self-contained and reversible, cheapest first. The results table
+lists the options that were tried on the robot.
 
 Almost everything runs through **`scripts/llm.sh`**. It changes wire-pod's LLM settings through the
 running server's web API (no restart), and `ping` sends a request built like wire-pod's (same
@@ -15,9 +15,9 @@ Estonian brain, STT and voices: TartuNLP and TalTech models — names, links and
 
 | # | option | cost | what it adds |
 |---|--------|------|--------------|
-| 1 | Local Ollama (your Windows Ollama) | free | plain Q&A, private — same setup as the dev.to "WirePod + Gemma" write-up |
+| 1 | Local Ollama | free | plain Q&A, private — same setup as the dev.to "WirePod + Gemma" write-up |
 | 2 | Ollama + robot actions + camera | free | animations, follow-up listening, "what do you see?" — stands in for VectorSoul |
-| 3 | Claude Haiku 5.5 (Anthropic API) | your $100/month credit | fast, high-quality answers |
+| 3 | Claude Haiku 5.5 (Anthropic API) | paid key, per token | fast, high-quality answers |
 | 4 | OpenAI | paid key | wire-pod's original target; OpenAI voices |
 | 5 | Together AI | paid key | big open models in the cloud |
 | 6 | Home Assistant plugin | free (local) | "assist …" commands to HA's agent; useful only if you have smart-home devices |
@@ -44,21 +44,20 @@ echo 'OPENAI_API_KEY=sk-...' >> ~/.config/my-vector/keys.env
 - With `--commands`: the LLM can also play animations, keep listening for a follow-up, and take a photo ("what do you see?").
 - `--remember` keeps the conversation history between questions.
 
-**Results** (fill in as you go):
+**Results:**
 
 | # | works on robot? | first words (`ping`) | answer quality | notes |
 |---|-----------------|----------------------|----------------|-------|
-| 1 | yes, answers in ~1 s | 0.34 s (measured) | good, on-topic | Vector's voice hard to hear → wants a soft female voice |
+| 1 | yes, answers in ~1 s | 0.34 s (measured) | good, on-topic | Vector's own voice is hard to hear, which led to the PC voices |
 | 2 | sad story: yes; "what do you see": failed → fixed `381bf77`, retest after restart | 0.32 s | long story, ok | voice → the vector voice research plan (docs/plans/) |
-| 3 | | 0.5–0.6 s (measured) | | |
-| 4 | | | | |
-| 5 | | | | |
-| 6 | | | | |
+| 3 | yes, as the Estonian brain in the 2026-12-04 voice sessions | 0.5–0.6 s (measured) | Estonian replay check not a clean pass | [2026-12-05-haiku-et-check.md](plans/archive/2026-12-05-haiku-et-check.md) |
+
+Steps 4–7 have no recorded results.
 
 ## 1. Local Ollama (free, private)
 
-Your Windows Ollama is reachable from WSL at `localhost:11434` (mirrored networking), so nothing
-needs to be opened up.
+`scripts/llm.sh` expects Ollama at `localhost:11434` (`OLLAMA_URL` overrides it). Under WSL2 with
+mirrored networking, an Ollama running on Windows is reachable there too, so nothing needs to be opened up.
 
 ```bash
 scripts/llm.sh warm                         # load gemma4:e4b-it-qat (first load ~60 s; then it stays loaded)
@@ -75,7 +74,7 @@ Then ask Vector a question (see "How to ask" above). Things to try:
 
 What can go wrong:
 
-- **First answer never comes** — the model was still loading after a Windows Ollama restart. Run `warm` first.
+- **First answer never comes** — the model was still loading after an Ollama restart. Run `warm` first.
 - **Answer fits a different question** — that is speech-to-text (myvector-stt, large-v3-turbo for English),
   not the LLM. The log shows the transcribed text: `journalctl -u wire-pod | grep 'Transcribed text'`.
 
@@ -105,7 +104,7 @@ Notes:
 - Small models sometimes write the command names out loud instead of running them. If that happens,
   try the bigger `mistral` model or go to step 3.
 
-## 3. Claude Haiku 5.5 (Anthropic API, your monthly credit)
+## 3. Claude Haiku 5.5 (Anthropic API)
 
 wire-pod reaches Claude through Anthropic's OpenAI-compatible endpoint. Two things make it work here:
 
@@ -123,9 +122,9 @@ scripts/llm.sh use claude --commands --intentgraph --remember   # then the step-
   `reasoning_effort` does not disable it, body `"thinking":{"type":"disabled"}` does.
 - Larger model later: `scripts/llm.sh models claude`, then e.g. `scripts/llm.sh use claude claude-sonnet-5-5`.
 - Spend: check usage in the Anthropic Console (the workspace that owns the key). A spoken answer is a
-  few hundred tokens, so the credit lasts a long time on Haiku.
+  few hundred tokens, so Haiku costs little per answer.
 - **Key exposure:** wire-pod stores the key in plain text. Its web API (`:80` and `:8080`) needs a login and returns
-  the key masked; `scripts/wire-pod-guard.nft` also limits both ports to this PC, Vector and the phone over Tailscale, only
+  the key masked; `scripts/wire-pod-guard.nft` also limits both ports to this PC, Vector and a phone over Tailscale, only
   while wire-pod runs as the service (`make daemon-enable`). Keep a workspace spend limit. `use ollama` overwrites the key; `off` doesn't.
 
 ## 4. OpenAI
@@ -159,7 +158,7 @@ retired Llama-2 model.
 ## 6. Home Assistant plugin (NonaSuomy/WirePodVectorCommandHomeAssistant)
 
 A wire-pod plugin: anything you say that starts with **"assist"** is sent to a Home Assistant
-conversation agent, and Vector reads the reply aloud. HA's agent can be an LLM (your Ollama or Claude)
+conversation agent, and Vector reads the reply aloud. HA's agent can be an LLM (Ollama or Claude)
 that can also switch your smart-home devices. Without smart-home devices, this is the same as steps 1–3
 with extra parts.
 
@@ -191,9 +190,9 @@ with extra parts.
 
 Caveats:
 
-- If HA can't be reached, the plugin **crashes wire-pod** (upstream code panics). systemd restarts
-  it within 5 s, but Vector drops that request.
-- If HA can't reach Ollama at `host.docker.internal`, set the Windows environment variable
+- If HA can't be reached, Vector says "Home Assistant is not reachable." Upstream's plugin panics there and
+  crashes wire-pod; `ha-plugin` patches that out of the built copy.
+- If HA can't reach Ollama at `host.docker.internal` and Ollama runs on Windows, set the Windows environment variable
   `OLLAMA_HOST=0.0.0.0`, restart Ollama, and allow port 11434 through the Windows firewall.
 - The built `.so` contains the HA token (gitignored, chmod 600).
 

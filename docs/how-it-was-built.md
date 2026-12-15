@@ -6,7 +6,7 @@ agent reads each finished range of stages. The method is written up in [claudeco
 
 ## Hard debugging: the crash the agent blamed on memory corruption
 
-Plan: vic-anim SeAssert hunt ·
+Plan: [vic-anim SeAssert hunt](plans/archive/2026-11-07-vic-anim-seassert.md) ·
 Commits: [52759a3](https://github.com/KristjanHS/my-vector/commit/52759a3) hunt →
 [09da0bb](https://github.com/KristjanHS/my-vector/commit/09da0bb) archived, no repro →
 [323f20b](https://github.com/KristjanHS/my-vector/commit/323f20b) root cause, plan reopened →
@@ -77,7 +77,7 @@ __isinff`, `policy_actions.o: sin`) and green with the patch
 
 ## Design rejected: the agent's winning opener credited the wrong source
 
-Plan: search news quality ·
+Plan: [search news quality](plans/archive/2026-11-11-search-news-quality.md) ·
 Commits: [0c5b2d0](https://github.com/KristjanHS/my-vector/commit/0c5b2d0) opener + replay arms →
 [e187702](https://github.com/KristjanHS/my-vector/commit/e187702) news-ask timeout and fallback (ruling Q16) ·
 Review fixes: [79ce09b](https://github.com/KristjanHS/my-vector/commit/79ce09b),
@@ -134,7 +134,7 @@ news". That went to the [backlog](backlog.md) as an open item.
 
 ## Agent bug caught: a removed memory fact could still reach the model
 
-Plan: memory M2 ·
+Plan: [memory M2](plans/archive/2026-11-08-memory-m2.md) ·
 Commits: [9d59701](https://github.com/KristjanHS/my-vector/commit/9d59701) …
 [01dddbd](https://github.com/KristjanHS/my-vector/commit/01dddbd) build stages →
 [f6cdbd4](https://github.com/KristjanHS/my-vector/commit/f6cdbd4) review findings into the plan ·
@@ -221,7 +221,7 @@ line restored.
 
 ## Agent debt deleted: the one-off vision helper the setting replaced
 
-Plan: vision setting ·
+Plan: [vision setting](plans/archive/2026-11-08-vision-setting.md) ·
 Commits: [fba3499](https://github.com/KristjanHS/my-vector/commit/fba3499) `VisionModel` deleted, camera
 target resolved like the brain's ·
 Review fix: [516c1b1](https://github.com/KristjanHS/my-vector/commit/516c1b1) ·
@@ -292,7 +292,7 @@ the brain target that was already resolved, so one read decides both, and falls 
 
 Upstream: [wire-pod #521](https://github.com/kercre123/wire-pod/pull/521), merge
 [5462556](https://github.com/KristjanHS/my-vector/commit/5462556) ·
-Plan: prompt templates ·
+Plan: [prompt templates](plans/archive/2026-11-07-prompt-templates.md) ·
 Commits: [d8d5741](https://github.com/KristjanHS/my-vector/commit/d8d5741) reply cap on upstream's field →
 [c3d47cd](https://github.com/KristjanHS/my-vector/commit/c3d47cd) Ollama capped with `max_tokens` ·
 Review fix: [cd12589](https://github.com/KristjanHS/my-vector/commit/cd12589) ·

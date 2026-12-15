@@ -15,9 +15,11 @@ my-vector is a fork of [wire-pod](https://github.com/kercre123/wire-pod), the op
 
 ## Quick start
 
-Prerequisites: Linux or WSL2 with systemd, Go 1.22 (on Debian and Fedora `setup.sh` installs it to `/usr/local/go` when missing), an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com), and a robot already set up on wire-pod ([docs/upstream.md](docs/upstream.md)), unlocked and running the patched WireOS ([Limitations](#limitations)).
+my-vector needs both the server below and a robot that is unlocked and runs WireOS with this repo's firmware patches.
 
-When `setup.sh` asks for a speech-to-text service, keep the default (VOSK). `make daemon-enable` needs the Vosk library it installs.
+Prerequisites: Linux or WSL2 with systemd, Go 1.22 (on Debian and Fedora `setup.sh` installs it to `/usr/local/go` when missing), an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com), and Docker for the firmware build.
+
+**1. Server.** When `setup.sh` asks for a speech-to-text service, keep the default (VOSK). `make daemon-enable` needs the Vosk library it installs.
 
 ```bash
 git clone https://github.com/KristjanHS/my-vector.git && cd my-vector
@@ -27,18 +29,42 @@ make tts-setup tts-enable stt-setup stt-enable
 make daemon-enable
 ```
 
+**2. Robot on wire-pod.** Set Vector up on the server as upstream wire-pod describes ([docs/upstream.md](docs/upstream.md)).
+
+**3. Unlock and install WireOS.** Follow slices 0–2 of the [unlock checklist](docs/plans/archive/2026-11-03-vector-unlock-wireos.md#checklist). `robot/unlock/verify-ota.sh` checks both downloads against pinned hashes and `robot/unlock/serve-ota.sh` serves them to the robot. The unlock rewrites the bootloader and cannot be undone.
+
+**4. Patches.** Build WireOS with the patch series in `robot/firmware/series` and deploy it:
+
+```bash
+robot/firmware/apply.sh      # clones wire-os-victor into robot/work/ and applies the series
+(cd robot/work/wire-os-victor && ./build/build-v.sh && ./build/deploy-v.sh)   # deploy-v.sh asks for the robot's IP once
+robot/sshkey/keygen.sh       # once: the robot's new root SSH key, in the gitignored secrets/
+robot/firmware/settings.sh   # robot settings: SSH keys, and trust in this server's CA
+```
+
+`settings.sh` reads the robot's facts through `robot/env.sh` (template: `robot/robot.env.example`). `make ship` runs these steps plus a robot smoke test, then pushes `main`.
+
 `make help` lists every other target.
 
 ## What it does
 
 | Feature | Where |
 |---|---|
-| Each language picks its own LLM (local Ollama or Claude) behind an editable prompt template. Current questions go to web search and a weather forecast first, and Vector can describe what its camera sees ([trial notes](docs/llm-trials.md)) | `chipper/pkg/myvector/llm`, `prompt`, `search`, `photo` |
-| Speech in and out: Kokoro and Piper voices from a local TTS service, falling back to the robot's built-in text-to-speech, and faster-whisper STT with TalTech's Estonian Whisper model on the GPU ([Estonian models](docs/estonian-models.md)) | `tts/`, `et-stt/`, `chipper/pkg/myvector/voice`, `lang` |
-| Long-term memory: a nightly pass pulls facts from finished conversations, merges them, rebuilds a short profile and keeps a diary. A guard reverts the pass if a fixed question loses its answer | `chipper/pkg/myvector/memory` |
+| LLM answers: each language picks its own LLM, local Ollama or Claude ([trial notes](docs/llm-trials.md)) | `chipper/pkg/myvector/llm`, `lang` |
+| Prompts: an editable prompt template per language | `chipper/pkg/myvector/prompt` |
+| Current questions go to web search and a weather forecast first | `chipper/pkg/myvector/search` |
+| Camera: Vector describes what it sees | `chipper/pkg/myvector/photo` |
+| Voices: Kokoro and Piper from a local TTS service, falling back to the robot's built-in text-to-speech | `tts/`, `chipper/pkg/myvector/voice` |
+| Estonian speech recognition: faster-whisper with TalTech's Estonian Whisper model on the GPU ([Estonian models](docs/estonian-models.md)) | `et-stt/` |
+| Long-term memory: a nightly pass pulls facts from finished conversations, merges them, rebuilds a short profile and keeps a diary | `chipper/pkg/myvector/memory` |
+| Memory guard: the nightly pass is reverted if a fixed question loses its answer | `chipper/pkg/myvector/memory` |
 | Follow-up listening: after each answer a yes/no call decides whether Vector listens again without the wake word, up to a capped chain | `chipper/pkg/myvector/followup` |
-| Robot firmware: WireOS plus a patch series that keeps Vector on the charger and still answering "Hey Vector". Saying "shut up" or `make quiet` locks every robot sound path | `robot/unlock/`, `robot/firmware/`, `robot/quiet/` |
-| Network: a Tailscale tunnel on the robot, a replaced root SSH key, per-robot host keys, the server's own CA, a robot firewall, and a WiFi page that roams between saved networks | `robot/tailscale/`, `robot/netguard/`, `robot/sshkey/`, `robot/hostkey/`, `chipper/pkg/myvector/wifi` |
+| Stays on the charger: WireOS plus a patch series keeps Vector docked and still answering "Hey Vector" | `robot/unlock/`, `robot/firmware/` |
+| Sound lock: saying "shut up" or `make quiet` locks every robot sound path | `robot/quiet/` |
+| Remote access: a Tailscale tunnel on the robot | `robot/tailscale/` |
+| Keys: a replaced root SSH key, per-robot host keys and the server's own CA | `robot/sshkey/`, `robot/hostkey/`, `robot/epod/` |
+| Robot firewall | `robot/netguard/` |
+| WiFi: a page that roams between saved networks | `chipper/pkg/myvector/wifi` |
 
 ## How it works
 

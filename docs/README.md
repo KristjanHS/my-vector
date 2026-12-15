@@ -10,7 +10,7 @@
 | [llm-trials.md](llm-trials.md) | Step-by-step trials of the LLM options for free-form answers, cheapest first, with a results table. |
 | [crash-debugging.md](crash-debugging.md) | Runbook for robot crashes: catalogue, plain restarts, no-gdb deploys, gdb last. |
 | [run-without-sudo-password.md](run-without-sudo-password.md) | One-time sudoers entry so `make start` runs without a password prompt. |
-| [backlog.md](backlog.md) | Open work: live checks still owed on the robot, and follow-ups not yet planned. |
+| [backlog.md](backlog.md) | Open work: live checks still owed on the robot, rulings, known bugs, and follow-ups not yet planned. |
 | [plans/](plans/) | Active plans: one file per change, staged with its verify and falsifier steps. |
 | [plans/archive/](plans/archive/) | Closed plans, kept as the record of what was decided and why. |
 | [../chipper/pkg/myvector/](../chipper/pkg/myvector/) | The fork's Go code, one package per feature: LLM, prompt, search, voice, memory, follow-up listening, WiFi and the probes that test them on a live robot. |
